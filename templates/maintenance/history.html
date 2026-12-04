@@ -1,0 +1,26 @@
+{% extends 'layout.html' %}
+{% from '_macros.html' import csrf, tag, filters, pdf_button, gallery, timeline, stars, due, empty, result_bar with context %}
+{% block title %}Work history{% endblock %}
+{% block content %}
+<header class="page-head"><h1>Work history</h1></header>
+<section class="stats">
+  <div class="stat"><b>{{ summary.n }}</b><span>Tasks completed</span></div>
+  <div class="stat"><b>{{ '%.1f' % summary.avg_rating if summary.avg_rating else 'n/a' }}</b><span>Average resident rating</span></div>
+</section>
+{{ filters(q, 'Search completed work', [], True, d1, d2) }}
+<section class="panel">
+  {{ result_bar(rows, 'completed task', 'completed tasks') }}
+  {% if rows %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>#</th><th>Job</th><th>Completed</th><th>Resident feedback</th><th>Office check</th></tr></thead>
+    <tbody>{% for t in rows %}
+      <tr><td><a href="{{ url_for('maintenance_task', task_id=t.id) }}">{{ t.id }}</a></td>
+      <td><b>{{ t.category }}</b> · {{ t.location or '—' }}<br><span class="muted">{{ t.work_notes or '' }}</span></td>
+      <td class="muted nowrap">{{ t.completed_at.strftime('%b %d, %Y') if t.completed_at }}</td>
+      <td>{% if t.rating %}{{ stars(t.rating) }}{% if t.feedback %}<br><span class="muted">{{ t.feedback }}</span>{% endif %}{% elif t.resident_response == 'confirmed' %}Confirmed{% else %}<span class="muted">Not yet</span>{% endif %}</td>
+      <td>{{ tag('active', 'verified') if t.verified else tag('pending', 'not yet') }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}{% if request.args %}{{ empty('No completed work matches', '', request.path, 'Clear filters') }}{% else %}{{ empty('No completed work yet', 'Tasks you mark Completed are kept here with the resident’s rating.', url_for('maintenance_tasks'), 'Go to my tasks') }}{% endif %}{% endif %}
+</section>
+{% endblock %}

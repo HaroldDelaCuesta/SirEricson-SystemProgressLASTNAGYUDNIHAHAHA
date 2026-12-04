@@ -1,0 +1,56 @@
+{% extends 'auth.html' %}
+{% from '_macros.html' import tag, status with context %}
+{% block title %}Your account status{% endblock %}
+{% block content %}
+  <h1>Hello, {{ me.full_name.split(' ')[0] }}</h1>
+  {% if me.status == 'pending' %}
+    <p class="status-line">{{ status('account', 'pending') }}</p>
+    <p class="muted">The subdivision office is checking your Phase, Block and Lot against the residents' list.
+      You'll get an email and a notification once it's done. Until then you can only see this page.</p>
+  {% elif me.status == 'verified' %}
+    <p class="status-line">{{ status('account', 'verified') }}</p>
+    <p class="muted">The subdivision office confirmed you live here. The System Administrator will activate your account next.
+      You'll get an email when it's done.</p>
+  {% else %}
+    <p class="status-line">{{ status('account', 'rejected') }}</p>
+    <div class="banner bad"><b>Message from the office:</b> {{ me.review_note or 'Please check your details.' }}</div>
+    <p class="muted">Correct the details below and send your sign-up again.</p>
+  {% endif %}
+
+  <ol class="steps" aria-label="Sign-up progress">
+    <li class="done">Signed up <span>{{ (me.created_at).strftime('%b %d, %Y') if me.created_at }}</span></li>
+    {% if me.status == 'rejected' %}
+    <li class="now">Correct and resend</li>
+    {% else %}
+    <li class="{{ 'done' if me.status == 'verified' else 'now' }}">Subdivision office verifies your home{% if me.verified_at %} <span>{{ me.verified_at.strftime('%b %d') }}</span>{% endif %}</li>
+    <li class="{{ 'now' if me.status == 'verified' else '' }}">System Administrator activates</li>
+    {% endif %}
+  </ol>
+
+  {% if me.status == 'verified' %}
+  <dl class="kv"><dt>Name</dt><dd>{{ me.full_name }}</dd><dt>Home</dt><dd>{{ me.address }}</dd><dt>Email</dt><dd>{{ me.email }}</dd></dl>
+  {% else %}
+  <form method="post" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Full name<input type="text" name="full_name" value="{{ me.full_name }}" maxlength="120" required autocomplete="name"></label>
+    <div class="row3">
+      <label>Phase<input type="text" name="phase" value="{{ me.phase or '' }}" maxlength="20" placeholder="optional"></label>
+      <label>Block<input type="text" name="block" value="{{ me.block or '' }}" maxlength="20" required></label>
+      <label>Lot<input type="text" name="lot" value="{{ me.lot or '' }}" maxlength="20" required></label>
+    </div>
+    <div class="row2">
+      <label>Street (optional)<input type="text" name="street" value="{{ me.street or '' }}" maxlength="80"></label>
+      <label>I am a<select name="residency" required><option value="">Choose one</option>{% for k, v in residency_types.items() %}<option value="{{ k }}" {{ 'selected' if me.residency == k }}>{{ v }}</option>{% endfor %}</select></label>
+    </div>
+    <label>Phone (optional)<input type="tel" name="phone" value="{{ me.phone or '' }}" maxlength="30" autocomplete="tel"></label>
+    <p class="muted hint">Email: <b>{{ me.email }}</b> · Username: <b>{{ me.username }}</b></p>
+    <button class="btn btn-primary" type="submit">{{ 'Send again for verification' if me.status == 'rejected' else 'Update my details' }}</button>
+  </form>
+  {% endif %}
+
+  {% if emergency_note %}<p class="emergency-note mt">{{ emergency_note }}</p>{% endif %}
+  <form method="post" action="{{ url_for('logout') }}" class="auth-alt">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-ghost" type="submit">Log out</button>
+  </form>
+{% endblock %}

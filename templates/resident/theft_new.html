@@ -1,0 +1,22 @@
+{% extends 'layout.html' %}
+{% from '_macros.html' import csrf with context %}
+{% block title %}Report a theft{% endblock %}
+{% block content %}
+<header class="page-head"><div><p class="eyebrow">Security desk</p><h1>Report a theft</h1></div></header>
+<div class="emergency-note" role="note"><b>Happening now, or is someone in danger?</b> Call 911 or go to the guardhouse right away. Don't use this form.</div>
+<section class="panel narrow">
+  <form method="post" enctype="multipart/form-data" class="stack">
+    {{ csrf() }}
+    <label>What was taken?<input type="text" name="items" value="{{ form.get('items','') }}" maxlength="200" required placeholder="e.g. black mountain bike, garden hose, phone"></label>
+    <label>What happened?<textarea name="description" rows="5" required minlength="10" maxlength="4000" placeholder="Where it was kept, when you last saw it, anything you noticed (an open gate, a stranger).">{{ form.get('description','') }}</textarea></label>
+    <div class="row2">
+      <label><span>Where <span class="optional">(optional)</span></span><input type="text" name="location" value="{{ form.get('location','') }}" maxlength="160" placeholder="e.g. my carport, Phase 2 park"></label>
+      <label><span>When, roughly <span class="optional">(optional)</span></span><input type="datetime-local" name="occurred_at" value="{{ form.get('occurred_at','') }}"></label>
+    </div>
+    <label><span>Photo <span class="optional">(optional, e.g. a broken lock or a photo of the item)</span></span><input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label>
+    <label><span>Barangay or police blotter number <span class="optional">(if you already have one)</span></span><input type="text" name="police_ref" value="{{ form.get('police_ref','') }}" maxlength="80"></label>
+    <p class="muted hint">Only you, the security desk and the subdivision office can see this report. If a matching item is handed in to lost &amp; found, you'll be notified.</p>
+    <div class="form-actions"><button class="btn btn-primary">Send to the security desk</button><a class="btn btn-ghost" href="{{ url_for('resident_theft') }}">Cancel</a></div>
+  </form>
+</section>
+{% endblock %}

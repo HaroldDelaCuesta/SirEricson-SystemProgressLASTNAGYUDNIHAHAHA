@@ -1,0 +1,38 @@
+{% extends 'layout.html' %}
+{% from '_macros.html' import csrf, tag, filters, pdf_button, gallery, timeline, stars, due, stage, severity, empty, result_bar with context %}
+{% block title %}My reports{% endblock %}
+{% block content %}
+<header class="page-head"><h1>My reports</h1><a class="btn btn-primary" href="{{ url_for('resident_report_new') }}">Report a problem</a></header>
+<div class="tabs">
+  <a class="{{ 'active' if not view }}" href="{{ url_for('resident_reports') }}">All</a>
+  <a class="{{ 'active' if view == 'confirm' }}" href="{{ url_for('resident_reports', view='confirm') }}">Needs my confirmation</a>
+</div>
+{{ filters(q, 'Search my reports', [('status','Any status',[('pending','Pending'),('in_progress','In progress'),('completed','Completed'),('cancelled','Cancelled')],status),('category','Any category',cats,category)], True, d1, d2) }}
+<section class="panel">
+  {{ result_bar(rows, 'report', 'reports') }}
+  {% if rows %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>#</th><th>Problem</th><th>Status</th><th>Filed</th><th></th></tr></thead>
+    <tbody>{% for r in rows %}
+      <tr><td>{{ r.id }}</td>
+      <td data-label="Problem"><b>{{ r.category }}</b> {{ severity(r.severity) }}<br><span class="muted">{{ r.description[:110] }}{{ '…' if r.description|length > 110 }}</span></td>
+      <td>{{ stage(r) }}</td>
+      <td class="muted">{{ r.created_at.strftime('%b %d, %Y') }}</td>
+      <td class="actions"><a class="btn btn-small" href="{{ url_for('resident_report_detail', report_id=r.id) }}">Open</a></td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}{% if request.args %}{{ empty('No reports match these filters', '', request.path, 'Clear filters') }}{% else %}{{ empty('You haven’t reported anything yet', 'Spotted a broken streetlight, clogged drain or uncollected garbage? Report it with a photo and a map pin.', url_for('resident_report_new'), 'Report a problem') }}{% endif %}{% endif %}
+</section>
+{% if following %}
+<section class="panel">
+  <div class="panel-head"><h2>Reports I'm following</h2><span class="muted">Another resident reported the same problem. You get its updates.</span></div>
+  <ul class="feed">
+    {% for f in following %}
+    <li><span><b>#{{ f.id }} {{ f.category }}</b> <span class="muted">{{ f.location or '' }}</span><br><span class="muted">{{ f.description[:110] }}{{ '…' if f.description|length > 110 }}</span></span>
+      <span class="nowrap">{{ stage(f) }}
+        <form method="post" action="{{ url_for('resident_unfollow', report_id=f.id) }}" class="mt">{{ csrf() }}<button class="btn btn-small btn-ghost">Unfollow</button></form></span></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}

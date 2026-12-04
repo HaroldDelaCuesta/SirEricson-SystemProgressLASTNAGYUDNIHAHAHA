@@ -1,0 +1,47 @@
+{% extends 'layout.html' %}
+{% from '_macros.html' import csrf, status, empty with context %}
+{% block title %}My visitors{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div><p class="eyebrow">Guardhouse</p><h1>My visitors</h1></div>
+  <button class="btn btn-primary" data-open="visitor-dialog">Expecting a visitor</button>
+</header>
+<p class="muted">Tell the guardhouse who's coming so they're let in without delay. You'll get a notification when your visitor arrives at the gate.</p>
+<div class="two-col">
+  <section class="panel">
+    <div class="panel-head"><h2>Coming up</h2></div>
+    {% if upcoming %}<ul class="feed">{% for v in upcoming %}
+      <li><span><b>{{ v.visitor_name }}</b>{% if v.party_size > 1 %} <span class="muted">+{{ v.party_size - 1 }}</span>{% endif %} {{ status('visitor', visitor_status(v)) }}<br>
+        <span class="muted">{% if v.status == 'inside' %}Arrived {{ v.time_in.strftime('%b %d, %H:%M') }}{% else %}{{ v.expected_date.strftime('%a, %b %d') }}{% endif %}{% if v.purpose %} · {{ v.purpose }}{% endif %}{% if v.vehicle_plate %} · {{ v.vehicle_plate }}{% endif %}</span></span>
+        {% if v.status == 'expected' %}<form method="post" action="{{ url_for('resident_visitor_cancel', visit_id=v.id) }}">{{ csrf() }}<button class="btn btn-small btn-ghost" data-confirm="Cancel {{ v.visitor_name }}'s visit?">Cancel</button></form>{% endif %}</li>
+    {% endfor %}</ul>
+    {% else %}{{ empty('No visitors expected', 'Expecting family, friends or a contractor? Add them so the guardhouse knows.', None, None) }}
+      <p class="empty-actions"><button class="btn btn-primary btn-small" data-open="visitor-dialog">Expecting a visitor</button></p>{% endif %}
+  </section>
+  <section class="panel">
+    <div class="panel-head"><h2>Recent visits</h2></div>
+    {% if history %}<ul class="feed">{% for v in history %}
+      <li><span><b>{{ v.visitor_name }}</b>{% if v.party_size > 1 %} <span class="muted">+{{ v.party_size - 1 }}</span>{% endif %}<br>
+        <span class="muted">{% if v.time_in %}In {{ v.time_in.strftime('%b %d, %H:%M') }}{% if v.time_out %} · out {{ v.time_out.strftime('%H:%M') }}{% endif %}{% elif v.expected_date %}{{ v.expected_date.strftime('%b %d') }}{% endif %}{% if v.purpose %} · {{ v.purpose }}{% endif %}</span></span>
+        {{ status('visitor', visitor_status(v)) }}</li>
+    {% endfor %}</ul>
+    {% else %}{{ empty('No visits yet') }}{% endif %}
+  </section>
+</div>
+<dialog id="visitor-dialog">
+  <form method="post" action="{{ url_for('resident_visitor_new') }}" class="stack">
+    {{ csrf() }}<h2>Expecting a visitor</h2>
+    <div class="row2">
+      <label>Visitor's name<input type="text" name="visitor_name" maxlength="120" required></label>
+      <label>Date<input type="date" name="expected_date" min="{{ today }}" max="{{ max_day }}" value="{{ today }}" required></label>
+    </div>
+    <div class="row2">
+      <label>How many people<input type="number" name="party_size" min="1" max="30" value="1"></label>
+      <label><span>Plate number <span class="optional">(if driving)</span></span><input type="text" name="vehicle_plate" maxlength="20" placeholder="ABC 1234"></label>
+    </div>
+    <label><span>Purpose <span class="optional">(optional)</span></span><input type="text" name="purpose" maxlength="160" placeholder="e.g. family visit, aircon repair"></label>
+    <label><span>Note for the guard <span class="optional">(optional)</span></span><input type="text" name="notes" maxlength="300"></label>
+    <div class="dialog-actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn btn-primary">Add to the guardhouse list</button></div>
+  </form>
+</dialog>
+{% endblock %}

@@ -1,0 +1,36 @@
+{% extends 'layout.html' %}
+{% from '_macros.html' import csrf, tag, filters, pdf_button, gallery, timeline, stars, due, lf_status, empty, result_bar with context %}
+{% block title %}Lost &amp; found{% endblock %}
+{% block content %}
+<header class="page-head"><h1>Lost &amp; found moderation</h1></header>
+<p class="muted">Security receives found items and releases them. You decide on claims security refers to you, and can remove posts that don't belong.</p>
+<div class="tabs">
+  <a class="{{ 'active' if not view }}" href="{{ url_for('sub_lostfound') }}">All</a>
+  <a class="{{ 'active' if view == 'referred' }}" href="{{ url_for('sub_lostfound', view='referred') }}">Referred to you</a>
+</div>
+{{ filters(q, 'Search item, description or place', [('kind','Lost and found',[('found','Found items'),('lost','Lost reports')],kind),('status','Any status',[('turnover','Waiting to be handed in'),('open','Open'),('claimed','Claim pending'),('released','Released'),('closed','Closed'),('removed','Removed')],status)]) }}
+<section class="panel">
+  {{ result_bar(rows, 'item', 'items') }}
+  {% if rows %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Item</th><th>Type</th><th>Where</th><th>Received / reported by</th><th>Released by</th><th>Claims</th><th>Status</th><th></th></tr></thead>
+    <tbody>{% for r in rows %}
+      <tr>
+        <td><a href="{{ url_for('sub_lostfound_item', item_id=r.id) }}"><b>#{{ r.id }} {{ r.item_name }}</b></a>{% if r.referred %} {{ tag('info', 'needs your decision') }}{% endif %}<br><span class="muted">{{ r.description }}</span>{% if r.released_to %}<br><span class="muted">Released to {{ r.released_to }}{% if r.released_at %} on {{ r.released_at.strftime('%b %d, %Y') }}{% endif %}</span>{% endif %}</td>
+        <td>{{ r.kind }}</td><td>{{ r.location or '—' }}</td>
+        <td>{{ r.reporter }}<br><span class="muted">{% if r.kind == 'lost' %}resident report{% elif r.reporter_role == 'resident' %}found by a resident{% else %}recorded at the guardhouse{% endif %}</span></td>
+        <td>{{ r.releaser or '—' }}</td>
+        <td>{{ r.n_claims if r.kind == 'found' else '—' }}</td>
+        <td>{{ lf_status(r) }}</td>
+        <td class="actions">
+          {% if r.status != 'released' %}<form method="post" action="{{ url_for('sub_lostfound_toggle', item_id=r.id) }}">{{ csrf() }}
+            {% if r.status == 'removed' %}<input type="hidden" name="action" value="restore"><button class="btn btn-small">Restore</button>
+            {% else %}<input type="hidden" name="action" value="remove"><button class="btn btn-small btn-ghost" data-confirm="Remove this post?">Remove</button>{% endif %}
+          </form>{% endif %}
+        </td>
+      </tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}{% if view == 'referred' %}{{ empty('Nothing is waiting for your decision', 'Security refers competing claims here when they can’t settle them at the desk.') }}{% elif request.args %}{{ empty('No items match these filters', '', request.path, 'Clear filters') }}{% else %}{{ empty('No lost & found items yet', 'Items appear when security records them or residents report them.') }}{% endif %}{% endif %}
+</section>
+{% endblock %}

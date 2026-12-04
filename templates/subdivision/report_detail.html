@@ -1,0 +1,79 @@
+{% extends 'layout.html' %}
+{% from '_macros.html' import csrf, tag, filters, pdf_button, gallery, timeline, stars, due, stage, stage_steps, severity, map_assets, map_view, priority with context %}
+{% block title %}Report #{{ r.id }}{% endblock %}
+{% block head %}{% if r.latitude is not none %}{{ map_assets() }}{% endif %}{% endblock %}
+{% block content %}
+<header class="page-head"><h1>Report #{{ r.id }}</h1><a class="btn" href="{{ url_for('sub_reports') }}">All reports</a></header>
+{% if r.status == 'cancelled' %}<div class="banner bad"><b>Cancelled</b> ({{ r.cancel_reason|replace('_',' ') }}): {{ r.cancel_message or 'no message' }}{% if r.duplicate_of %} <a href="{{ url_for('sub_report_detail', report_id=r.duplicate_of) }}">See original #{{ r.duplicate_of }}</a>{% endif %}</div>{% endif %}
+{% if r.resident_response == 'reopened' and r.status not in ('completed', 'cancelled') %}<div class="banner bad"><b>Reopened by the resident:</b> {{ r.reopen_note }}</div>{% endif %}
+{{ stage_steps(r) }}
+{% if r.status == 'pending' and not r.reviewed_at %}
+<div class="banner"><b>New report, not reviewed yet.</b> Check for duplicates below, then mark it reviewed (the resident is told) or assign it straight away.
+  <form method="post" action="{{ url_for('sub_review', report_id=r.id) }}" class="inline-form mt">{{ csrf() }}
+    <input type="text" name="note" maxlength="300" placeholder="Optional message to the resident" aria-label="Optional message to the resident">
+    <button class="btn btn-small btn-primary">Mark reviewed</button></form></div>
+{% endif %}
+<div class="two-col">
+  <section class="panel">
+    <h2>Details</h2><br>
+    <dl class="kv">
+      <dt>Resident</dt><dd>{{ r.resident }} · {{ r.address }}{% if r.phone %} · {{ r.phone }}{% endif %}</dd>
+      <dt>Category</dt><dd>{{ r.category }}</dd>
+      <dt>Resident says</dt><dd>{{ severity(r.severity) }} <span class="muted">{{ SEVERITIES.get(r.severity, '') }}</span></dd>
+      <dt>Location</dt><dd>{{ r.location or '—' }}</dd>
+      <dt>Status</dt><dd>{{ stage(r) }} {{ priority(r.priority) }}{% if r.status == 'completed' %} {{ tag('active', 'verified') if r.verified else tag('pending', 'not verified yet') }}{% endif %}</dd>
+      <dt>Assigned to</dt><dd>{{ r.assignee or 'Nobody yet' }}{% if r.assignee and r.auto_assigned %} {{ tag('info', 'auto-assigned') }} <span class="muted">by workload; change it below if needed</span>{% endif %}</dd>
+      {% if r.followers %}<dt>Also affected</dt><dd>{{ r.followers }} other resident(s) follow this report</dd>{% endif %}
+      <dt>Due</dt><dd>{{ due(r.due_date, r.overdue) }}</dd>
+      <dt>Filed</dt><dd>{{ r.created_at.strftime('%b %d, %Y %H:%M') }}</dd>
+      {% if r.completed_at %}<dt>Completed</dt><dd>{{ r.completed_at.strftime('%b %d, %Y %H:%M') }}</dd>{% endif %}
+      {% if r.rating %}<dt>Resident rating</dt><dd>{{ stars(r.rating) }}{% if r.feedback %} · {{ r.feedback }}{% endif %}</dd>{% endif %}
+      <dt>Description</dt><dd>{{ r.description }}</dd>
+      {% if r.work_notes %}<dt>Maintenance notes</dt><dd>{{ r.work_notes }}</dd>{% endif %}
+    </dl>
+    <div class="mt">{{ map_view(r, map, True) }}</div>
+    {% if nearby %}
+    <h3 class="mt">Open reports within 150 m</h3>
+    <ul class="feed">{% for n in nearby %}
+      <li><span><a href="{{ url_for('sub_report_detail', report_id=n.id) }}"><b>#{{ n.id }} {{ n.category }}</b></a>{% if n.category == r.category %} {{ tag('high', 'same category') }}{% endif %}<br>
+        <span class="muted">{{ n.distance }} m away · {{ stage(n) }} · filed {{ n.created_at.strftime('%b %d') }}{% if n.followers %} · {{ n.followers }} following{% endif %}</span></span>
+        {% if r.status == 'pending' and n.category == r.category %}<span class="muted nowrap">Duplicate? Use #{{ n.id }} in "Cancel / mark as duplicate"</span>{% endif %}</li>
+    {% endfor %}</ul>
+    {% endif %}
+    {% set rp = photos|selectattr('kind', 'equalto', 'report')|list %}{% set cp = photos|selectattr('kind', 'equalto', 'completion')|list %}
+    {% if rp %}<h3 class="mt">Photos from the resident</h3>{{ gallery(rp) }}{% endif %}
+    {% if cp %}<h3 class="mt">Photos of the finished repair</h3>{{ gallery(cp) }}{% endif %}
+    {% if r.status == 'completed' and not r.verified %}
+    <form method="post" action="{{ url_for('sub_verify', report_id=r.id) }}" class="mt">{{ csrf() }}<button class="btn btn-primary">Verify the repair</button></form>
+    {% endif %}
+  </section>
+  <section class="panel">
+    <h2>Assign</h2><br>
+    {% if r.status == 'completed' %}
+    <p class="muted">Locked: this report is completed. You can still verify the repair.</p>
+    {% elif r.status == 'cancelled' %}
+    <p class="muted">Locked: this report is cancelled.</p>
+    {% else %}
+    <form method="post" action="{{ url_for('sub_assign', report_id=r.id) }}" class="stack">
+      {{ csrf() }}
+      <label>Category<input type="text" name="category" value="{{ r.category }}" list="categories"></label>
+      <datalist id="categories">{% for c in categories %}<option>{{ c }}</option>{% endfor %}</datalist>
+      <div class="row2">
+        <label>Priority<select name="priority">{% for p in priorities %}<option value="{{ p }}" {{ 'selected' if r.priority == p }}>{{ p|capitalize }}</option>{% endfor %}</select></label>
+        <label>Due date<input type="date" name="due_date" value="{{ r.due_date.isoformat() if r.due_date }}"></label>
+      </div>
+      {% if r.status == 'in_progress' %}<label>Assigned to<input type="text" value="{{ r.assignee }}" disabled></label>
+      <p class="lock-note">Work has started, so {{ r.assignee }} stays assigned. They can return the task if needed.</p>
+      {% else %}
+      <label>Assign to<select name="assigned_to"><option value="">Unassigned</option>{% for s in staff %}<option value="{{ s.id }}" {{ 'selected' if r.assigned_to == s.id }}>{{ s.full_name }} ({{ s.load_n }} open)</option>{% endfor %}</select></label>
+      {% if not staff %}<p class="muted hint">No active maintenance staff yet. The System Administrator adds them under Accounts.</p>{% endif %}
+      {% endif %}
+      <div><button class="btn btn-primary">Save</button></div>
+    </form>
+    {% if r.status == 'pending' %}{% include 'subdivision/_cancel_form.html' %}{% endif %}
+    {% endif %}
+    <h2 class="mt">History</h2><br>
+    {{ timeline(history) }}
+  </section>
+</div>
+{% endblock %}

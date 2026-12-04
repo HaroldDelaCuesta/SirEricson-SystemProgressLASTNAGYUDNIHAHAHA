@@ -1,0 +1,87 @@
+{# Sidebar menu. Every LINK has an icon and a full-width hover/active state; section LABELS are small dividers
+   with a rule, never clickable, so the two can't be confused. #}
+{% set ICONS = {
+  'home': '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
+  'dashboard': '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
+  'report': '<path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1z"/><path d="M8 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2"/><path d="M9 12h6M9 16h4"/>',
+  'plus': '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
+  'box': '<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
+  'shield': '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M12 8v5M12 16h.01"/>',
+  'visitor': '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><path d="M16 11h5M18.5 8.5v5"/>',
+  'megaphone': '<path d="M3 10v4h4l6 4V6L7 10z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/>',
+  'usercheck': '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><path d="M15.5 12l2 2 4-4"/>',
+  'chart': '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  'users': '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14c2 .8 3 2.8 3 6"/>',
+  'monitor': '<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/>',
+  'login': '<path d="M14 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4"/><path d="M4 12h10M10 8l4 4-4 4"/>',
+  'list': '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
+  'alert': '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/>',
+  'gear': '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/>',
+  'database': '<ellipse cx="12" cy="5.5" rx="7.5" ry="2.5"/><path d="M4.5 5.5v13c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5v-13"/><path d="M4.5 12c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5"/>',
+  'wrench': '<path d="M14.5 6.5a4 4 0 0 0 5 5L12 19a2.1 2.1 0 0 1-3-3z"/><path d="M14.5 6.5L17 4l3 3-2.5 2.5"/>',
+  'clock': '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  'user': '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>',
+} %}
+{% macro item(endpoint, label, icon, badge=0, also=()) %}
+{% set on = request.endpoint == endpoint or request.endpoint in also %}
+<a class="nav-link {{ 'active' if on }}" href="{{ url_for(endpoint) }}" {{ 'aria-current="page"'|safe if on }}>
+  <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true">{{ ICONS[icon]|safe }}</svg>
+  <span class="nav-text">{{ label }}</span>
+  {% if badge %}<span class="badge" aria-label="{{ badge }} waiting">{{ badge }}</span>{% endif %}
+</a>
+{% endmacro %}
+{% macro group(label) %}<p class="nav-group" role="presentation">{{ label }}</p>{% endmacro %}
+{% set role = session.role %}
+{% if role == 'sysadmin' %}
+  {{ item('sys_dashboard', 'Dashboard', 'dashboard') }}
+  {{ group('People') }}
+  {{ item('sys_accounts', 'Accounts', 'users', pending_badge) }}
+  {{ item('sys_sessions', 'Active sessions', 'monitor') }}
+  {{ item('sys_logins', 'Login history', 'login') }}
+  {{ group('Records') }}
+  {{ item('sys_audit', 'Activity log', 'list') }}
+  {{ item('sys_errors', 'Error log', 'alert') }}
+  {{ group('System') }}
+  {{ item('sys_settings', 'Settings', 'gear') }}
+  {{ item('sys_backup', 'Backup', 'database') }}
+{% elif role == 'subadmin' %}
+  {{ item('sub_dashboard', 'Dashboard', 'dashboard') }}
+  {{ group('Operations') }}
+  {{ item('sub_reports', 'Problem reports', 'report', pending_badge, ('sub_report_detail', 'sub_reports_map')) }}
+  {{ item('sub_lostfound', 'Lost & found', 'box', 0, ('sub_lostfound_item',)) }}
+  {{ item('sub_theft', 'Theft reports', 'shield') }}
+  {{ item('sub_visitors', 'Visitor log', 'visitor') }}
+  {{ group('Community') }}
+  {{ item('sub_announcements', 'Alerts & activities', 'megaphone', 0, ('sub_announcement_edit', 'sub_announcement_detail')) }}
+  {{ item('sub_residents', 'Residents', 'usercheck', residents_badge, ('sub_masterlist',)) }}
+  {{ group('Insights') }}
+  {{ item('sub_summary', 'Summary report', 'chart') }}
+{% elif role == 'security' %}
+  {{ item('security_home', 'Dashboard', 'dashboard') }}
+  {{ group('Gate') }}
+  {{ item('security_visitors', 'Visitor log', 'visitor', visitors_badge) }}
+  {{ group('Desk') }}
+  {{ item('security_found', 'Lost & found', 'box', pending_badge, ('security_item',)) }}
+  {{ item('security_theft', 'Theft reports', 'shield', theft_badge, ('security_theft_detail',)) }}
+  {{ group('Community') }}
+  {{ item('community_board', 'Announcements', 'megaphone') }}
+{% elif role == 'maintenance' %}
+  {{ item('maintenance_home', 'Dashboard', 'dashboard') }}
+  {{ group('Work') }}
+  {{ item('maintenance_tasks', 'My tasks', 'wrench', 0, ('maintenance_task',)) }}
+  {{ item('maintenance_history', 'Work history', 'clock') }}
+  {{ group('Community') }}
+  {{ item('community_board', 'Announcements', 'megaphone') }}
+{% elif role == 'resident' %}
+  {{ item('resident_home', 'Home', 'home') }}
+  {{ group('Problems') }}
+  {{ item('resident_report_new', 'Report a problem', 'plus') }}
+  {{ item('resident_reports', 'My reports', 'report', 0, ('resident_report_detail',)) }}
+  {{ group('Community') }}
+  {{ item('community_board', 'Announcements', 'megaphone') }}
+  {{ item('resident_lostfound', 'Lost & found', 'box') }}
+  {{ item('resident_visitors', 'My visitors', 'visitor') }}
+  {{ item('resident_theft', 'Theft reports', 'shield', 0, ('resident_theft_new', 'resident_theft_detail')) }}
+  {{ group('Account') }}
+  {{ item('resident_profile', 'My profile', 'user') }}
+{% endif %}

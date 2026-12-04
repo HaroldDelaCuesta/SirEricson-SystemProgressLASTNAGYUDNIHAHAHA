@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-style="glass">{# fixed look: no light/dark switch on sign-in pages #}
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% endblock %} · {{ app_name }}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Great+Vibes&family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="auth-body">
+  <div class="backdrop" aria-hidden="true"></div>
+  <main class="auth">
+    <aside class="auth-side" aria-hidden="true">
+      <div class="brand"><span class="mark">{{ app_name[:1] }}</span>{{ app_name }}</div>
+      <div class="auth-hero">
+        <h2>Your community,<br><em>managed with care.</em></h2>
+        <div class="ornament"><i></i></div>
+        <p>Report a problem &bull; Lost &amp; found &bull; Announcements</p>
+      </div>
+      <div class="lotmap">
+        {% for i in range(32) %}<span class="lot {{ 'lot-on' if i in (3, 9, 14, 21, 26) }}"></span>{% endfor %}
+      </div>
+      <p class="auth-script">Home, made effortless.</p>
+    </aside>
+    <section class="auth-main">
+      <div class="auth-card {% block wide %}{% endblock %}">
+        {% include '_flash.html' %}
+        {% block content %}{% endblock %}
+      </div>
+    </section>
+  </main>
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

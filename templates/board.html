@@ -1,0 +1,52 @@
+{% extends 'layout.html' %}
+{% from '_macros.html' import csrf, tag, filters, empty, result_bar with context %}
+{% block title %}Announcements{% endblock %}
+{% block content %}
+<header class="page-head"><h1>Community board</h1>{% if session.role == 'subadmin' %}<a class="btn btn-primary" href="{{ url_for('sub_announcements') }}">Manage posts</a>{% endif %}</header>
+<div class="tabs">
+  <a class="{{ 'active' if not kind and not when }}" href="{{ url_for('community_board') }}">Everything</a>
+  <a class="{{ 'active' if kind == 'alert' }}" href="{{ url_for('community_board', kind='alert') }}">Urgent alerts</a>
+  <a class="{{ 'active' if kind == 'notice' }}" href="{{ url_for('community_board', kind='notice') }}">Notices</a>
+  <a class="{{ 'active' if when == 'upcoming' }}" href="{{ url_for('community_board', when='upcoming') }}">Upcoming activities</a>
+  <a class="{{ 'active' if when == 'past' }}" href="{{ url_for('community_board', when='past') }}">Past activities</a>
+</div>
+{{ filters(q, 'Search posts') }}
+{{ result_bar(rows, 'post', 'posts') }}
+  {% if rows %}
+<div class="cards">
+  {% for a in rows %}
+  <article class="card post post-{{ a.kind }} {{ 'pinned' if a.pinned }}" id="post-{{ a.id }}">
+    <p class="post-meta"><span class="kind kind-{{ a.kind }}">{{ ANN_KINDS[a.kind] }}</span>{% if a.pinned %} <span class="pin-mark">Pinned</span>{% endif %}</p>
+    <h3>{{ a.title }}</h3>
+    {% if a.kind == 'activity' and a.event_date %}
+    <p class="event-when"><b>{{ a.event_date.strftime('%a, %b %d, %Y') }}{% if a.event_time %} · {{ a.event_time|hhmm(True) }}{% endif %}</b>{% if a.venue %}<br>{{ a.venue }}{% endif %}</p>
+    {% endif %}
+    <p class="prewrap">{{ a.body }}</p>
+    <p class="muted">Posted {{ a.created_at.strftime('%b %d, %Y') }}{% if a.expires_on %} · until {{ a.expires_on.strftime('%b %d') }}{% endif %}</p>
+    <div class="card-actions">
+      {% if a.kind == 'activity' and a.rsvp_enabled %}
+        {% set upcoming = a.event_date is none or a.event_date >= now_date %}
+        <span class="muted">{{ a.n_going }} going · {{ a.n_interested }} interested</span>
+        {% if upcoming %}
+        <form method="post" action="{{ url_for('board_rsvp', ann_id=a.id) }}" class="rsvp">{{ csrf() }}
+          <button class="btn btn-small {{ 'btn-primary' if a.my_rsvp == 'going' }}" name="response" value="going" aria-pressed="{{ 'true' if a.my_rsvp == 'going' else 'false' }}">Going</button>
+          <button class="btn btn-small {{ 'btn-primary' if a.my_rsvp == 'interested' }}" name="response" value="interested" aria-pressed="{{ 'true' if a.my_rsvp == 'interested' else 'false' }}">Interested</button>
+          {% if a.my_rsvp %}<button class="btn btn-small btn-ghost" name="response" value="clear">Not going</button>{% endif %}
+        </form>
+        {% endif %}
+      {% endif %}
+      {% if a.requires_ack or a.kind == 'alert' %}
+        {% if a.my_ack %}{{ tag('active', 'acknowledged') }}
+        {% else %}<form method="post" action="{{ url_for('board_ack', ann_id=a.id) }}">{{ csrf() }}<button class="btn btn-small btn-primary">I've read this</button></form>{% endif %}
+      {% endif %}
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<section class="panel">{% if q %}{{ empty('No posts match “' ~ q ~ '”', 'Try a different word, or show everything.', url_for('community_board'), 'Show everything') }}
+{% elif kind == 'alert' %}{{ empty('No urgent alerts right now', 'Water or power interruptions, flooding and road closures are posted here when they happen.') }}
+{% elif when == 'upcoming' %}{{ empty('No activities scheduled yet', 'Clean-up drives, meetings and events appear here with a date and RSVP.', url_for('community_board', when='past'), 'See past activities') }}
+{% else %}{{ empty('Nothing posted yet', 'Notices and activities from the subdivision office will appear here.') }}{% endif %}</section>
+{% endif %}
+{% endblock %}

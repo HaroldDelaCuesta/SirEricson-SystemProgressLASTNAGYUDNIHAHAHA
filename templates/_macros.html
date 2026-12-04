@@ -1,0 +1,154 @@
+{% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+
+{# generic badge for one-off states; domain states use status() below #}
+{% macro tag(value, label=None) %}{% set tone = {'active':'ok','completed':'ok','released':'ok','resolved':'ok','confirmed':'ok','done':'ok',
+  'pending':'warn','open':'warn','claimed':'warn','high':'warn','medium':'warn','reopened':'bad','removed':'bad','urgent':'bad','rejected':'bad',
+  'info':'info','in_progress':'info','assigned':'info'}.get(value, 'neutral') %}{% set text = (label or value)|string|replace('_',' ') %}<span class="badge-s tone-{{ tone }}">{{ text[:1]|upper }}{{ text[1:] }}</span>{% endmacro %}
+
+{% macro filters(q, placeholder, selects=[], dates=False, d1='', d2='') %}
+<form method="get" class="filters" role="search">
+  {% if request.args.get('tab') %}<input type="hidden" name="tab" value="{{ request.args.get('tab') }}">{% endif %}
+  {% if request.args.get('period') %}<input type="hidden" name="period" value="{{ request.args.get('period') }}">{% endif %}
+  <input type="search" name="q" value="{{ q }}" placeholder="{{ placeholder }}" aria-label="Search">
+  {% for s in selects %}
+  <select name="{{ s[0] }}" aria-label="{{ s[1] }}">
+    <option value="">{{ s[1] }}</option>
+    {% for o in s[2] %}<option value="{{ o[0] }}" {{ 'selected' if o[0] == s[3] }}>{{ o[1] }}</option>{% endfor %}
+  </select>
+  {% endfor %}
+  {% if dates %}
+  <label class="date-filter">From <input type="date" name="from" value="{{ d1 }}"></label>
+  <label class="date-filter">To <input type="date" name="to" value="{{ d2 }}"></label>
+  {% endif %}
+  <button class="btn" type="submit">Filter</button>
+  {% if request.args %}<a class="btn btn-ghost" href="{{ request.path }}">Clear</a>{% endif %}
+</form>
+{% endmacro %}
+
+{% macro pdf_button(label='Export PDF') %}
+<a class="btn" href="{{ url_for(request.endpoint, **dict(request.args.to_dict(), format='pdf')) }}">{{ label }}</a>
+{% endmacro %}
+
+{% macro gallery(items) %}
+{% if items %}<div class="photo-grid">
+  {% for p in items %}<a href="{{ url_for('uploaded', name=p.file) }}" target="_blank" rel="noopener"><img src="{{ url_for('uploaded', name=p.file) }}" alt="Attached photo" loading="lazy"></a>{% endfor %}
+</div>{% endif %}
+{% endmacro %}
+
+{% macro timeline(items, actors=True) %}
+<ol class="timeline">
+  {% for h in items %}<li><span class="when">{{ h.created_at.strftime('%b %d, %Y %H:%M') }}</span> {{ h.text }}{% if actors and h.actor %} <span class="muted">&middot; {{ h.actor }}</span>{% endif %}</li>{% endfor %}
+</ol>
+{% endmacro %}
+
+{% macro stars(n) %}{% if n %}<span class="stars" role="img" aria-label="{{ n }} out of 5">{{ '★' * n }}{{ '☆' * (5 - n) }}</span>{% endif %}{% endmacro %}
+
+{% macro due(date, overdue) %}{% if date %}<span class="{{ 'overdue' if overdue }}">{{ date.strftime('%b %d, %Y') }}{% if overdue %} (overdue){% endif %}</span>{% else %}<span class="muted">none</span>{% endif %}{% endmacro %}
+
+{% macro pw(name, label, ac='current-password', minlen=0) %}
+<label>{{ label }}<span class="pw"><input type="password" name="{{ name }}" autocomplete="{{ ac }}" required{% if minlen %} minlength="{{ minlen }}"{% endif %}><button type="button" class="pw-toggle" data-toggle-pw>Show</button></span></label>
+{% endmacro %}
+
+{% macro pw_rules() %}
+<ul class="pw-rules" data-pw-rules aria-live="polite">
+  <li data-rule="len">At least 10 characters</li>
+  <li data-rule="mix">Letters and numbers</li>
+  <li data-rule="match">Both passwords match</li>
+</ul>
+{% endmacro %}
+
+{# ---------- status badges: one vocabulary (STATUS in common.py), text + tone, never color alone ---------- #}
+{% macro status(domain, value) %}{% set st = status_of(domain, value) %}<span class="badge-s tone-{{ st[1] }}">{{ st[0] }}</span>{% endmacro %}
+{% macro stage(r) %}{{ status('stage', report_stage(r)) }}{% endmacro %}
+{% macro lf_status(r) %}{{ status('found' if r.kind == 'found' else 'lost', r.status) }}{% endmacro %}
+{% macro post_status(a) %}{{ status('post', post_state(a)) }}{% endmacro %}
+{% macro priority(v) %}{% if v %}{% set st = status_of('priority', v) %}<span class="prio prio-{{ v }}" title="Priority set by the office">{{ st[0] }} priority</span>{% endif %}{% endmacro %}
+
+{# ---------- empty states: say what's going on, and offer the next step ---------- #}
+{% macro empty(title, text='', url=None, label=None, secondary_url=None, secondary_label=None) %}
+<div class="empty-state">
+  <p class="empty-title">{{ title }}</p>
+  {% if text %}<p class="muted">{{ text }}</p>{% endif %}
+  {% if url or secondary_url %}<p class="empty-actions">
+    {% if url %}<a class="btn btn-primary btn-small" href="{{ url }}">{{ label }}</a>{% endif %}
+    {% if secondary_url %}<a class="btn btn-small" href="{{ secondary_url }}">{{ secondary_label }}</a>{% endif %}
+  </p>{% endif %}
+</div>
+{% endmacro %}
+
+{# ---------- list header: how many results, which filters are on, whether the list was cut off ---------- #}
+{% macro result_bar(rows, noun='result', nouns=None) %}
+{% set n = rows|length %}
+{% set active = [] %}
+{% for k, v in request.args.items() if v and k not in ('format', 'page', 'compose') %}{% set _ = active.append((k, v)) %}{% endfor %}
+<div class="result-bar" role="status">
+  <span><b>{{ n }}</b> {{ noun if n == 1 else (nouns or noun ~ 's') }}{% if n >= LIST_LIMIT %} <span class="muted">(showing the first {{ LIST_LIMIT }}; search or filter to narrow it down)</span>{% endif %}</span>
+  {% if active %}<span class="chips">{% for k, v in active %}<span class="chip">{{ {'q': 'Search', 'view': 'View', 'status': 'Status', 'kind': 'Type', 'priority': 'Priority', 'severity': 'Severity', 'category': 'Category', 'role': 'Role', 'state': 'State', 'when': 'When', 'from': 'From', 'to': 'To', 'result': 'Result', 'action': 'Action', 'period': 'Period', 'tab': 'Tab'}.get(k, k|capitalize) }}: {{ v|replace('_', ' ') }}</span>{% endfor %}
+    <a class="chip chip-clear" href="{{ request.path }}">Clear all</a></span>{% endif %}
+</div>
+{% endmacro %}
+
+{# ---------- "Needs your attention": only items with work waiting; otherwise a calm all-clear ---------- #}
+{% macro attention(items, all_clear='You\'re all caught up. Nothing needs your attention right now.') %}
+{% set waiting = items|selectattr('n')|list %}
+<section class="attention" aria-labelledby="attention-h">
+  <h2 id="attention-h" class="section-label">Needs your attention</h2>
+  {% if waiting %}
+  <div class="attention-grid">
+    {% for i in waiting %}
+    <a class="attention-item tone-{{ i.tone or 'warn' }}" href="{{ i.url }}">
+      <b>{{ i.n }}</b>
+      <span><strong>{{ i.label }}</strong>{% if i.hint %}<small>{{ i.hint }}</small>{% endif %}</span>
+      <span class="go" aria-hidden="true">&rarr;</span>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}<p class="all-clear">{{ all_clear }}</p>{% endif %}
+</section>
+{% endmacro %}
+
+{% macro metrics(items) %}
+<section class="metrics" aria-label="At a glance">
+  {% for i in items %}{% if i.url %}<a class="metric" href="{{ i.url }}">{% else %}<div class="metric">{% endif %}<b>{{ i.n }}</b><span>{{ i.label }}</span>{% if i.url %}</a>{% else %}</div>{% endif %}{% endfor %}
+</section>
+{% endmacro %}
+
+{% macro severity(v) %}{% if v %}<span class="sev sev-{{ v }}" title="{{ SEVERITIES.get(v, v) }}">{{ {'low':'Minor','medium':'Moderate','high':'Serious'}.get(v, v) }}</span>{% endif %}{% endmacro %}
+
+{% macro stage_steps(r) %}
+{% set k = report_stage(r) %}
+{% set order = ['submitted','reviewed','assigned','in_progress','awaiting','resolved'] %}
+{% if k in ('cancelled',) %}<p>{{ stage(r) }}</p>{% else %}
+{% set at = order.index(k) if k in order else 2 %}
+<ol class="steps" aria-label="Report progress">
+  {% for s in order %}<li class="{{ 'done' if loop.index0 < at else ('now' if loop.index0 == at else '') }}">{{ STAGES[s] if s != 'awaiting' else 'Fixed, awaiting confirmation' }}</li>{% endfor %}
+</ol>
+{% if k == 'reopened' %}<p>{{ stage(r) }} <span class="muted">The resident said it isn't fixed yet.</span></p>{% endif %}
+{% endif %}
+{% endmacro %}
+
+{# Map scripts. The site plan needs nothing from the internet; Leaflet loads only when the online map is chosen. #}
+{% macro map_assets() %}
+{% if map is defined and map.mode == 'osm' %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous" defer></script>
+{% endif %}
+<script src="{{ url_for('static', filename='js/map.js') }}" defer></script>
+{% endmacro %}
+
+{# data-* attributes every map element needs (site plan size/picture, centre, online or offline) #}
+{% macro map_attrs(map) %}data-source="{{ map.mode }}" data-plan-src="{{ map.plan_src }}" data-plan-w="{{ map.plan_w }}" data-plan-h="{{ map.plan_h }}" data-lat="{{ map.lat }}" data-lng="{{ map.lng }}" data-zoom="{{ map.zoom }}" data-radius="{{ map.radius }}"{% endmacro %}
+
+{% macro map_view(r, map, directions=False) %}
+{% if r.latitude is not none and r.longitude is not none %}
+<div class="map" id="map-{{ r.id }}" data-map="view" {{ map_attrs(map) }}
+     data-pin-lat="{{ r.latitude }}" data-pin-lng="{{ r.longitude }}" data-sev="{{ r.severity or 'x' }}" role="img" aria-label="Map showing where the problem was reported"></div>
+<p class="muted hint">Pin = where the problem was reported{% if map.mode == 'osm' %} ({{ '%.5f'|format(r.latitude|float) }}, {{ '%.5f'|format(r.longitude|float) }}){% else %} on the site plan{% endif %}.
+{% if directions and map.mode == 'osm' %}<a href="https://www.google.com/maps/search/?api=1&amp;query={{ r.latitude }},{{ r.longitude }}" target="_blank" rel="noopener">Open in Google Maps</a>{% endif %}</p>
+{% else %}<p class="muted">No map pin. Use the written location.</p>{% endif %}
+{% endmacro %}
+
+{% macro emergency(note) %}{% if note %}<p class="emergency-note" role="note"><b>Emergency?</b> {{ note }}</p>{% endif %}{% endmacro %}
+
+{# masterlist check result for a sign-up #}
+{% macro match_badge(m) %}{% set t = MATCH_TEXT[m.level] %}<span class="badge-s tone-{{ t[1] }}" title="Compared with the residents' masterlist">{{ t[0] }}</span>{% endmacro %}

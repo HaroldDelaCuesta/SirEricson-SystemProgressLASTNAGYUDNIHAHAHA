@@ -1,0 +1,78 @@
+{% extends 'layout.html' %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+<header class="page-head"><h1>System settings</h1></header>
+<section class="panel narrow">
+  <form method="post" class="stack" enctype="multipart/form-data">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>System name
+      <input type="text" name="site_name" value="{{ site_name }}" maxlength="60" required>
+    </label>
+    <label class="checkline">
+      <input type="checkbox" name="allow_registration" {{ 'checked' if allow_registration }}>
+      <span>Allow residents to sign up on their own<br><span class="muted">When off, the Create account page shows a "sign-up is closed" message.</span></span>
+    </label>
+    <label>Emergency guidance shown on report forms and dashboards
+      <textarea name="emergency_note" rows="3" maxlength="255" required>{{ emergency_note }}</textarea>
+      <span class="muted hint">Reports are not an emergency service. Name the hotlines residents should call instead.</span>
+    </label>
+    <fieldset class="fieldset">
+      <legend>Map for problem pins</legend>
+      <p class="muted hint">Pins mark where a problem is. The system does not track people or vehicles.</p>
+      <label class="checkline"><input type="radio" name="map_mode" value="plan" {{ 'checked' if map_mode != 'osm' }}>
+        <span><b>Site plan</b> (recommended, works without internet): residents tap a drawing of the subdivision.</span></label>
+      <label class="checkline"><input type="radio" name="map_mode" value="osm" {{ 'checked' if map_mode == 'osm' }}>
+        <span><b>Online map</b> (OpenStreetMap): needs internet on every computer and phone. If it can't load, the site plan is shown instead.</span></label>
+      <div class="bg-setting">
+        <img src="{{ plan_src }}" alt="Current site plan" class="bg-preview plan-preview">
+        <div class="stack">
+          <label><span>Upload the real site plan <span class="optional">(JPG, PNG or WEBP; a scan or photo of the subdivision plan, north up)</span></span>
+            <input type="file" name="plan_img" accept="image/jpeg,image/png,image/webp"></label>
+          <label><span>Real width of the plan in meters <span class="optional">(left edge to right edge; the height follows the picture)</span></span>
+            <input type="number" name="plan_w_m" min="100" max="5000" step="1" value="{{ plan_w|float|round|int }}"></label>
+          <p class="muted hint">{% if custom_plan %}Using your uploaded plan.{% else %}Using the built-in illustrative plan. Upload the real one when you have it.{% endif %}
+            The centre latitude and longitude below are the middle of the plan.</p>
+          {% if custom_plan %}<label class="checkline"><input type="checkbox" name="plan_default" value="1"><span>Go back to the built-in plan</span></label>{% endif %}
+        </div>
+      </div>
+      <p class="muted hint">Online map settings: the centre of the subdivision, the starting zoom, and how far from the centre a pin may be.</p>
+      <div class="row2">
+        <label>Center latitude<input type="text" inputmode="decimal" name="map_lat" value="{{ map_lat }}" required></label>
+        <label>Center longitude<input type="text" inputmode="decimal" name="map_lng" value="{{ map_lng }}" required></label>
+      </div>
+      <div class="row2">
+        <label>Starting zoom (12-19)<input type="number" name="map_zoom" min="12" max="19" value="{{ map_zoom }}" required></label>
+        <label>Allowed radius in meters<input type="number" name="map_radius_m" min="100" max="10000" step="50" value="{{ map_radius }}" required></label>
+      </div>
+    </fieldset>
+    <fieldset class="fieldset">
+      <legend>Automatic assignment</legend>
+      <p class="muted hint">New work goes to the active staff member with the fewest open items. The Subdivision Administrator can always reassign.</p>
+      <label class="checkline"><input type="checkbox" name="auto_assign_reports" {{ 'checked' if auto_reports }}>
+        <span><b>Problem reports</b> go straight to the least busy maintenance staff, with a due date from the reported severity
+        (serious 2 days, moderate 5, minor 10). Possible duplicates wait for the office instead.</span></label>
+      <label class="checkline"><input type="checkbox" name="auto_assign_lostfound" {{ 'checked' if auto_lf }}>
+        <span><b>Lost &amp; found and theft reports</b> go to the least busy security personnel. Every guard can still see and handle everything.</span></label>
+    </fieldset>
+    <fieldset class="fieldset">
+      <legend>Look and feel</legend>
+      <p class="muted hint">The sign-in and sign-up pages always use the glass design: the background photo below, softly blurred, behind see-through cards.</p>
+      <label class="checkline"><input type="radio" name="ui_style" value="classic" {{ 'checked' if ui_style != 'glass' }}>
+        <span><b>Classic</b> for the rest of the system: solid panels on a plain background.</span></label>
+      <label class="checkline"><input type="radio" name="ui_style" value="glass" {{ 'checked' if ui_style == 'glass' }}>
+        <span><b>Glass</b> everywhere: every page uses the blurred photo with see-through panels, matching the sign-in page.
+        <span class="muted">Text contrast stays readable; older computers may scroll a little slower.</span></span></label>
+      <div class="bg-setting">
+        <img src="{{ url_for('brand_background') }}" alt="Current background photo" class="bg-preview">
+        <div class="stack">
+          <label><span>Background photo <span class="optional">(JPG, PNG or WEBP, at most 8 MB)</span></span>
+            <input type="file" name="auth_bg" accept="image/jpeg,image/png,image/webp"></label>
+          <p class="muted hint">A wide photo of the subdivision works best (gate, clubhouse, streets). It's blurred, so detail doesn't matter. Location data inside the photo is removed.</p>
+          {% if custom_bg %}<label class="checkline"><input type="checkbox" name="auth_bg_default" value="1"><span>Go back to the default background</span></label>{% endif %}
+        </div>
+      </div>
+    </fieldset>
+    <div><button class="btn btn-primary" type="submit">Save settings</button></div>
+  </form>
+</section>
+{% endblock %}

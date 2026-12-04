@@ -1,0 +1,42 @@
+{# Pending claims on one found item, with the verify-and-release and reject forms. Needs: r, pend, id_types #}
+{% from '_macros.html' import csrf with context %}
+{% if r.admin_decision %}<div class="banner"><b>Decision from the subdivision office:</b> {{ r.admin_decision }}</div>
+{% elif r.referred %}<div class="banner"><b>Referred to the subdivision office.</b> Keep the item at the guardhouse until they decide.</div>{% endif %}
+{% if pend|length > 1 %}<div class="banner"><b>{{ pend|length }} people claimed this item.</b> Verify each one in person. Ask for details only the real owner would know (contents, marks, what a key opens), compare against the staff-only detail, and release to one person only.</div>{% endif %}
+{% if r.hidden_detail %}<p class="hidden-detail"><b>Staff-only detail to check:</b> {{ r.hidden_detail }}</p>{% endif %}
+<div class="cards">
+{% for c in pend %}
+  <article class="card">
+    <h3>{{ c.full_name }}</h3>
+    <p class="muted">{{ c.address or 'No address' }} · claim #{{ c.id }} · {{ c.created_at.strftime('%b %d, %H:%M') }}</p>
+    <p>&ldquo;{{ c.details }}&rdquo;</p>
+    <details class="inline"><summary>Verify and release to {{ c.full_name }}</summary>
+      <form method="post" action="{{ url_for('security_release', item_id=r.id) }}" class="stack">
+        {{ csrf() }}<input type="hidden" name="claim_id" value="{{ c.id }}">
+        <label>ID shown<select name="id_type" required><option value="">Choose</option>{% for t in id_types %}<option>{{ t }}</option>{% endfor %}</select></label>
+        <label>Released to (name on the ID)<input type="text" name="released_to" value="{{ c.full_name }}" required maxlength="120"></label>
+        <label>Verification notes<textarea name="verification_notes" rows="2" required minlength="5" placeholder="What matched: marks, contents, description&hellip;"></textarea></label>
+        <p class="muted hint">Record only the ID type. Don't write ID numbers here.</p>
+        <label class="checkline"><input type="checkbox" name="confirm_id" required><span>The ID matches the person in front of me</span></label>
+        <label class="checkline"><input type="checkbox" name="confirm_details" required><span>Their description matches the item</span></label>
+        <div><button class="btn btn-small btn-primary" data-confirm="Release this item to {{ c.full_name }}? Other claims will be closed.">Release item</button></div>
+      </form>
+    </details>
+    <details class="inline"><summary>Reject this claim</summary>
+      <form method="post" action="{{ url_for('security_reject', claim_id=c.id) }}" class="stack">
+        {{ csrf() }}<label>Reason (the resident sees this)<input type="text" name="reason" required minlength="5" maxlength="500"></label>
+        <div><button class="btn btn-small btn-danger">Reject claim</button></div>
+      </form>
+    </details>
+  </article>
+{% endfor %}
+</div>
+{% if pend|length > 1 and not r.referred %}
+<details class="inline"><summary>Can't decide between them? Refer to the subdivision administrator</summary>
+  <form method="post" action="{{ url_for('security_refer', item_id=r.id) }}" class="stack">
+    {{ csrf() }}<label>What needs deciding?<input type="text" name="note" required minlength="5" maxlength="300"></label>
+    <p class="muted hint">Keep the item at the guardhouse until they respond.</p>
+    <div><button class="btn btn-small">Notify the administrator</button></div>
+  </form>
+</details>
+{% endif %}

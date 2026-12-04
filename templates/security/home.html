@@ -1,0 +1,39 @@
+{% extends 'layout.html' %}
+{% from '_macros.html' import csrf, attention, metrics, empty, status with context %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div><p class="eyebrow">Security desk</p><h1>Guardhouse</h1></div>
+  <div class="quick-actions"><a class="btn" href="{{ url_for('security_found') }}">Lost &amp; found desk</a><a class="btn btn-primary" href="{{ url_for('security_visitors') }}">Visitor log</a></div>
+</header>
+
+{{ attention([
+  {'n': stats.theft_open, 'label': 'New theft reports', 'hint': 'Not looked at yet. Open one and mark it Being checked.', 'url': url_for('security_theft', status='open'), 'tone': 'bad'},
+  {'n': stats.expected, 'label': 'Visitors expected today', 'hint': 'Pre-registered by residents.', 'url': url_for('security_visitors'), 'tone': 'info'},
+  {'n': stats.lf_mine + stats.theft_mine, 'label': 'Assigned to you', 'hint': 'Lost & found items and theft reports given to you.', 'url': url_for('security_found', view='mine'), 'tone': 'warn'},
+  {'n': stats.claims, 'label': 'Claims to verify', 'hint': 'Check a valid ID and the claimant\'s description in person.', 'url': url_for('security_found', view='claims'), 'tone': 'warn'},
+  {'n': stats.decided, 'label': 'Office decisions to act on', 'hint': 'The subdivision office decided on a referred claim.', 'url': url_for('security_found', view='claims'), 'tone': 'info'},
+  {'n': stats.turnover, 'label': 'Residents bringing items in', 'hint': 'Confirm when you receive each item.', 'url': url_for('security_found', view='turnover'), 'tone': 'info'},
+]) }}
+
+<div class="two-col">
+  <section class="panel">
+    <div class="panel-head"><h2>Claims waiting for verification</h2><a href="{{ url_for('security_found', view='claims') }}">Open the list</a></div>
+    {% if claims %}<ul class="feed">{% for c in claims %}<li><span><a href="{{ url_for('security_item', item_id=c.id) }}"><b>{{ c.item_name }}</b></a> · claimed by {{ c.claimant }}{% if c.admin_decision %}<br>{{ status('claim', 'pending') }} <span class="muted">office has decided</span>{% endif %}</span><span class="muted nowrap">{{ c.claimed_at.strftime('%b %d, %H:%M') if c.claimed_at }}</span></li>{% endfor %}</ul>
+    {% else %}{{ empty('No claims to verify', 'When a resident claims an item, it appears here for the in-person ID check.') }}{% endif %}
+  </section>
+  <section class="panel">
+    <div class="panel-head"><h2>Residents bringing items in</h2><a href="{{ url_for('security_found', view='turnover') }}">Open the list</a></div>
+    {% if turnover %}<ul class="feed">{% for t in turnover %}<li><span><a href="{{ url_for('security_item', item_id=t.id) }}"><b>{{ t.item_name }}</b></a> · {{ t.finder }}<br><span class="muted">{{ t.location or 'Place not given' }} · logged {{ t.created_at.strftime('%b %d') }}</span></span>
+      <form method="post" action="{{ url_for('security_receive', item_id=t.id) }}">{{ csrf() }}<input type="hidden" name="action" value="receive"><button class="btn btn-small btn-primary">Received</button></form></li>{% endfor %}</ul>
+    {% else %}{{ empty('No one is on the way', 'Items residents log as found show up here until you confirm you have them.', url_for('security_found'), 'Record a found item') }}{% endif %}
+  </section>
+</div>
+
+{{ metrics([
+  {'n': stats.inside, 'label': 'Visitors inside now', 'url': url_for('security_visitors', view='inside')},
+  {'n': stats.held, 'label': 'Found items held', 'url': url_for('security_found', kind='found', status='open')},
+  {'n': stats.lost, 'label': 'Open lost reports', 'url': url_for('security_found', kind='lost', status='open')},
+  {'n': stats.released, 'label': 'Items returned to owners', 'url': url_for('security_found', status='released')},
+]) }}
+{% endblock %}

@@ -1,0 +1,64 @@
+{% extends 'layout.html' %}
+{% from '_macros.html' import csrf, status, filters, empty, result_bar with context %}
+{% block title %}Visitor log{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div><p class="eyebrow">Gate</p><h1>Visitor log</h1></div>
+  <button class="btn btn-primary" data-open="walkin-dialog">Log a walk-in visitor</button>
+</header>
+<div class="tabs">
+  <a class="{{ 'active' if view == 'expected' }}" href="{{ url_for('security_visitors') }}">Expected today{% if counts.expected %} <span class="count">{{ counts.expected }}</span>{% endif %}</a>
+  <a class="{{ 'active' if view == 'inside' }}" href="{{ url_for('security_visitors', view='inside') }}">Inside now{% if counts.inside %} <span class="count">{{ counts.inside }}</span>{% endif %}</a>
+  <a class="{{ 'active' if view == 'log' }}" href="{{ url_for('security_visitors', view='log') }}">Full log</a>
+</div>
+<form method="get" class="filters" role="search">
+  <input type="hidden" name="view" value="{{ view }}">
+  <input type="search" name="q" value="{{ q }}" placeholder="Search visitor, plate, resident or address" aria-label="Search">
+  {% if view == 'log' %}<label class="date-filter">From <input type="date" name="from" value="{{ d1 }}"></label><label class="date-filter">To <input type="date" name="to" value="{{ d2 }}"></label>{% endif %}
+  <button class="btn" type="submit">Filter</button>
+</form>
+<section class="panel">
+  {% if rows %}
+  {{ result_bar(rows, 'visitor', 'visitors') }}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Visitor</th><th>Visiting</th><th>Purpose</th><th>Plate</th><th>{{ 'Expected' if view == 'expected' else 'In / out' }}</th><th>Status</th><th></th></tr></thead>
+    <tbody>{% for v in rows %}
+      <tr><td><b>{{ v.visitor_name }}</b>{% if v.party_size > 1 %} <span class="muted">+{{ v.party_size - 1 }}</span>{% endif %}{% if v.pre_registered %}<br><span class="muted">pre-registered</span>{% endif %}</td>
+        <td>{% if v.host %}{{ v.host }}<br><span class="muted">{{ v.host_address or '' }}</span>{% else %}{{ v.host_label or '—' }}{% endif %}</td>
+        <td>{{ v.purpose or '—' }}{% if v.notes %}<br><span class="muted">{{ v.notes }}</span>{% endif %}</td>
+        <td class="nowrap">{{ v.vehicle_plate or '—' }}</td>
+        <td class="muted nowrap">{% if v.time_in %}{{ v.time_in.strftime('%b %d %H:%M') }}{% if v.in_by %} · {{ v.in_by }}{% endif %}{% if v.time_out %}<br>out {{ v.time_out.strftime('%H:%M') }}{% if v.out_by %} · {{ v.out_by }}{% endif %}{% endif %}{% elif v.expected_date %}{{ v.expected_date.strftime('%b %d') }}{% endif %}</td>
+        <td>{{ status('visitor', visitor_status(v)) }}</td>
+        <td class="actions">
+          {% if v.status == 'expected' and visitor_status(v) == 'expected' %}
+          <form method="post" action="{{ url_for('security_visitor_arrive', visit_id=v.id) }}">{{ csrf() }}<button class="btn btn-small btn-primary">Arrived</button></form>
+          {% elif v.status == 'inside' %}
+          <form method="post" action="{{ url_for('security_visitor_leave', visit_id=v.id) }}">{{ csrf() }}<button class="btn btn-small">Left</button></form>
+          {% endif %}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% elif view == 'expected' %}{{ empty('No one is expected today', 'Visitors residents pre-register for today appear here. Log anyone else as a walk-in.') }}
+  {% elif view == 'inside' %}{{ empty('No visitors inside right now') }}
+  {% else %}{{ empty('No visits match', '', url_for('security_visitors', view='log'), 'Clear filters') }}{% endif %}
+</section>
+<dialog id="walkin-dialog" class="dialog-wide">
+  <form method="post" action="{{ url_for('security_visitor_walkin') }}" class="stack">
+    {{ csrf() }}<h2>Log a walk-in visitor</h2>
+    <div class="row2">
+      <label>Visitor's name<input type="text" name="visitor_name" maxlength="120" required></label>
+      <label>How many people<input type="number" name="party_size" min="1" max="30" value="1"></label>
+    </div>
+    <label>Visiting
+      <select name="host_id"><option value="">Not a resident (fill in below)</option>
+        {% for h in hosts %}<option value="{{ h.id }}">{{ h.address or 'No address' }} · {{ h.full_name }}</option>{% endfor %}</select></label>
+    <label><span>…or going to <span class="optional">(if not visiting a resident)</span></span><input type="text" name="host_label" maxlength="160" placeholder="e.g. clubhouse, subdivision office, delivery"></label>
+    <div class="row2">
+      <label><span>Purpose <span class="optional">(optional)</span></span><input type="text" name="purpose" maxlength="160"></label>
+      <label><span>Plate number <span class="optional">(if driving)</span></span><input type="text" name="vehicle_plate" maxlength="20"></label>
+    </div>
+    <label><span>Note <span class="optional">(optional)</span></span><input type="text" name="notes" maxlength="300"></label>
+    <p class="muted hint">The resident is notified when you save. The log records time in and out at the gate only.</p>
+    <div class="dialog-actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn btn-primary">Log in</button></div>
+  </form>
+</dialog>
+{% endblock %}

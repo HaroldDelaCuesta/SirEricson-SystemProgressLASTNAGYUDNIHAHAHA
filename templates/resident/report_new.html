@@ -1,0 +1,69 @@
+{% extends 'layout.html' %}
+{% from '_macros.html' import csrf, map_assets, emergency, map_attrs with context %}
+{% block title %}Report a problem{% endblock %}
+{% block head %}{{ map_assets() }}{% endblock %}
+{% block content %}
+<header class="page-head"><h1>Report a problem</h1></header>
+{{ emergency(emergency_note) }}
+<section class="panel">
+  <form method="post" enctype="multipart/form-data" class="stack" data-nearby-url="{{ url_for('resident_reports_nearby') }}">
+    {{ csrf() }}
+    <div class="form-split">
+    <div class="form-col">
+    <h2 class="section-label">1 · What's wrong</h2>
+    <label>What kind of problem?
+      <select name="category" required><option value="">Choose one</option>{% for c in categories %}<option {{ 'selected' if form.get('category') == c }}>{{ c }}</option>{% endfor %}</select>
+    </label>
+
+    <fieldset class="fieldset">
+      <legend>How serious is it?</legend>
+      <div class="choice-row">
+        {% for key, label in severities.items() %}
+        <label class="choice"><input type="radio" name="severity" value="{{ key }}" {{ 'checked' if form.get('severity', 'medium') == key }} required>
+          <span><b>{{ label.split(' - ')[0] }}</b><small>{{ label.split(' - ')[1] }}</small></span></label>
+        {% endfor %}
+      </div>
+    </fieldset>
+
+    <label>Describe it<textarea name="description" rows="5" required minlength="10" maxlength="3000" placeholder="What you see, and how long it has been happening.">{{ form.get('description','') }}</textarea></label>
+    <label><span>Photos <span class="optional">(up to 4, optional)</span></span><input type="file" name="photos" accept="image/jpeg,image/png,image/webp,image/gif" multiple capture="environment"></label>
+    <p class="muted hint">Clear photos help us fix it faster. Avoid faces and plate numbers. JPG, PNG, WEBP or GIF, 8 MB each. Location data inside photos is removed.</p>
+    </div>
+    <div class="form-col">
+    <h2 class="section-label">2 · Where it is</h2>
+    <fieldset class="fieldset">
+      <legend>Pin the problem on the map</legend>
+      <p class="muted hint">Tap the {{ 'map' if map.mode == 'osm' else 'site plan' }} where the <b>problem</b> is (not where you live). Use + / − to zoom in. The pin only helps maintenance find it.</p>
+      <div class="map map-pick" id="pick-map" data-map="pick" {{ map_attrs(map) }}
+           data-offline="The map couldn't load. Describe the location below instead." aria-label="Map: tap to pin the problem location"></div>
+      <div class="map-tools" data-map-for="pick-map">
+        <span class="map-status" data-map-status aria-live="polite">{{ 'Pin set.' if form.get('lat') else 'No pin yet.' }}</span>
+        <span class="map-buttons">
+          <button type="button" class="btn btn-small" data-map-locate>Use my current location</button>
+          <button type="button" class="btn btn-small btn-ghost" data-map-clear>Clear pin</button>
+        </span>
+      </div>
+      <input type="hidden" name="lat" value="{{ form.get('lat','') }}">
+      <input type="hidden" name="lng" value="{{ form.get('lng','') }}">
+      <label>Landmark or written location<input type="text" name="location" value="{{ form.get('location','') }}" maxlength="160" placeholder="e.g. corner of Maple St. and Acacia St., beside the chapel"></label>
+    </fieldset>
+
+    <div class="nearby" data-nearby {{ 'hidden' if not nearby }}>
+      <p><b>Already reported nearby?</b> If one of these is the same problem, follow it instead. You'll get its updates and the office sees that more people are affected.</p>
+      <ul>
+        {% for n in nearby %}
+        <li><span><b>#{{ n.id }} {{ n.category }}</b> · about {{ n.distance }} m away · {{ n.stage }} · filed {{ n.filed }}{% if n.followers %} · {{ n.followers }} neighbor(s) following{% endif %}{% if n.location %}<br><small>{{ n.location }}</small>{% endif %}</span>
+          {% if n.mine %}<a class="btn btn-small" href="{{ url_for('resident_report_detail', report_id=n.id) }}">Your report</a>
+          {% else %}<button class="btn btn-small btn-primary" formaction="{{ url_for('resident_follow', report_id=n.id) }}" formnovalidate formenctype="application/x-www-form-urlencoded">Same problem: follow it</button>{% endif %}</li>
+        {% endfor %}
+      </ul>
+    </div>
+
+    </div>
+    </div>
+    <label class="checkline" data-submit-anyway {{ 'hidden' if not nearby }}><input type="checkbox" name="submit_anyway" value="1"><span>Mine is a different problem. Submit it as a new report.</span></label>
+    <div class="form-actions form-footer"><button class="btn btn-primary" type="submit">Submit report</button><a class="btn btn-ghost" href="{{ url_for('resident_home') }}">Cancel</a>
+      <span class="muted hint">The subdivision office reviews new reports and assigns maintenance. You'll be notified at each step.</span></div>
+  </form>
+</section>
+{% endblock %}

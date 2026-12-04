@@ -1,0 +1,18 @@
+{% extends 'layout.html' %}
+{% from '_macros.html' import tag, map_assets, stage, severity, empty, map_attrs with context %}
+{% block title %}Map of open problems{% endblock %}
+{% block head %}{{ map_assets() }}{% endblock %}
+{% block content %}
+<header class="page-head"><h1>Open problems on the map</h1><a class="btn" href="{{ url_for('sub_reports') }}">List view</a></header>
+<p class="muted">Each pin is where a resident reported a problem. Pins don't show people or vehicles. Red = serious, amber = moderate, gray = minor.
+{% if unpinned %}{{ unpinned }} open report(s) have no pin and only appear in the <a href="{{ url_for('sub_reports') }}">list</a>.{% endif %}</p>
+<script type="application/json" id="pins">{{ pins|tojson }}</script>
+<div class="map map-tall" data-map="multi" data-pins="pins" {{ map_attrs(map) }} aria-label="Map of open problem reports"></div>
+<section class="panel mt">
+  {% if rows %}
+  <ul class="feed">{% for r in rows %}
+    <li><span><a href="{{ url_for('sub_report_detail', report_id=r.id) }}"><b>#{{ r.id }} {{ r.category }}</b></a> {{ severity(r.severity) }}<br><span class="muted">{{ r.location or 'No written location' }} · filed {{ r.created_at.strftime('%b %d') }}</span></span><span>{{ stage(r) }}</span></li>
+  {% endfor %}</ul>
+  {% else %}{{ empty('No open reports have a map pin', 'Residents can pin a problem when they report it. Reports without a pin are in the list view.', url_for('sub_reports'), 'List view') }}{% endif %}
+</section>
+{% endblock %}

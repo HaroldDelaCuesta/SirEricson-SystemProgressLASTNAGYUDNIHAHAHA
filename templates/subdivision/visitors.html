@@ -1,0 +1,24 @@
+{% extends 'layout.html' %}
+{% from '_macros.html' import status, filters, empty, result_bar, metrics with context %}
+{% block title %}Visitor log{% endblock %}
+{% block content %}
+<header class="page-head"><div><p class="eyebrow">Overview</p><h1>Visitor log</h1></div></header>
+<p class="muted">Kept by the guardhouse. Time in and out at the gate only.</p>
+{{ metrics([{'n': today, 'label': 'Visitors today'}, {'n': inside, 'label': 'Inside now'}]) }}
+{{ filters(q, 'Search visitor, plate or resident', [], True, d1, d2) }}
+<section class="panel">
+  {% if rows %}
+  {{ result_bar(rows, 'visit', 'visits') }}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Visitor</th><th>Visiting</th><th>Purpose</th><th>Plate</th><th>In / out</th><th>Status</th></tr></thead>
+    <tbody>{% for v in rows %}
+      <tr><td><b>{{ v.visitor_name }}</b>{% if v.party_size > 1 %} <span class="muted">+{{ v.party_size - 1 }}</span>{% endif %}</td>
+        <td>{% if v.host %}{{ v.host }}<br><span class="muted">{{ v.host_address or '' }}</span>{% else %}{{ v.host_label or '—' }}{% endif %}</td>
+        <td>{{ v.purpose or '—' }}</td><td class="nowrap">{{ v.vehicle_plate or '—' }}</td>
+        <td class="muted nowrap">{% if v.time_in %}{{ v.time_in.strftime('%b %d %H:%M') }}{% if v.time_out %} – {{ v.time_out.strftime('%H:%M') }}{% endif %}{% if v.in_by %}<br>{{ v.in_by }}{% endif %}{% elif v.expected_date %}{{ v.expected_date.strftime('%b %d') }}{% endif %}</td>
+        <td>{{ status('visitor', visitor_status(v)) }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}{{ empty('No visits recorded', 'Visits logged at the guardhouse appear here.') }}{% endif %}
+</section>
+{% endblock %}

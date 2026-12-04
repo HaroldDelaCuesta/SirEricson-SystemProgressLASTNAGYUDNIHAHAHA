@@ -1,0 +1,15 @@
+{% extends 'layout.html' %}
+{% from '_macros.html' import csrf with context %}
+{% block title %}Edit post{% endblock %}
+{% block content %}
+<header class="page-head"><h1>Edit post</h1><a class="btn" href="{{ url_for('sub_announcements') }}">Back</a></header>
+<section class="panel narrow">
+  <form method="post" class="stack" data-post-form>
+    {{ csrf() }}
+    {% set compose = None %}{% set default_expiry = '' %}
+    {% include 'subdivision/_post_form.html' %}
+    <p class="muted hint">Changing a published post doesn't send a new notification.</p>
+    <div><button class="btn btn-primary" type="submit">Save changes</button></div>
+  </form>
+</section>
+{% endblock %}

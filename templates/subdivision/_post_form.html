@@ -1,0 +1,23 @@
+{# Fields shared by "New post" and "Edit post". Needs: a (dict or none), kinds, default_expiry (optional) #}
+{% set a = a or {} %}
+<label>Type of post
+  <select name="kind" required>
+    {% for key, label in kinds.items() %}<option value="{{ key }}" {{ 'selected' if (a.get('kind') or compose or 'notice') == key }}>{{ label }}</option>{% endfor %}
+  </select>
+</label>
+<p class="muted hint" data-only="alert">Urgent alerts notify <b>every account</b> and show as a banner on every page until people acknowledge them. Use them for water or power interruptions, flooding, road closures. They are not an emergency dispatch service.</p>
+<p class="muted hint" data-only="notice">Notices are routine information residents should know: rules, schedules, reminders.</p>
+<p class="muted hint" data-only="activity">Activities are clean-up drives, meetings and events. Residents can RSVP.</p>
+<label>Title<input type="text" name="title" value="{{ a.get('title', '') }}" maxlength="160" required></label>
+<label>Details<textarea name="body" rows="6" required maxlength="5000">{{ a.get('body', '') }}</textarea></label>
+<div class="row3" data-only="activity">
+  <label>Date<input type="date" name="event_date" value="{{ a.event_date.strftime('%Y-%m-%d') if a.get('event_date') and a.event_date.strftime is defined else (a.get('event_date') or '') }}"></label>
+  <label>Start time<input type="time" name="event_time" value="{{ a.get('event_time')|hhmm }}"></label>
+  <label>Venue<input type="text" name="venue" value="{{ a.get('venue') or '' }}" maxlength="160" placeholder="Clubhouse, Phase 2 park&hellip;"></label>
+</div>
+<label>Show until (optional)<input type="date" name="expires_on" data-default="{{ default_expiry or '' }}" value="{{ a.expires_on.strftime('%Y-%m-%d') if a.get('expires_on') and a.expires_on.strftime is defined else (a.get('expires_on') or '') }}">
+  <span class="muted hint">Hidden from residents after this day. Alerts default to 3 days.</span></label>
+<label class="checkline"><input type="checkbox" name="published" {{ 'checked' if a.get('published', 1) }}><span>Publish now (people are notified)</span></label>
+<label class="checkline"><input type="checkbox" name="pinned" {{ 'checked' if a.get('pinned') }}><span>Pin to the top</span></label>
+<label class="checkline" data-only="alert notice"><input type="checkbox" name="requires_ack" {{ 'checked' if a.get('requires_ack') }}><span>Ask residents to acknowledge they've read it</span></label>
+<label class="checkline" data-only="activity"><input type="checkbox" name="rsvp_enabled" {{ 'checked' if a.get('rsvp_enabled', 1) }}><span>Collect RSVPs (Going / Interested)</span></label>

@@ -1,0 +1,106 @@
+{% extends 'layout.html' %}
+{% from '_macros.html' import csrf, tag, filters, pdf_button, gallery, timeline, stars, due, status, empty, result_bar with context %}
+{% block title %}Lost &amp; found{% endblock %}
+{% block content %}
+<header class="page-head"><h1>Lost &amp; found</h1><div class="actions"><button class="btn btn-primary" data-open="lost-dialog">I lost something</button><button class="btn" data-open="found-dialog">I found something</button></div></header>
+<p class="muted">Found items are kept at the guardhouse. To get yours back, send a claim, then bring a valid ID so security can check it in person.</p>
+
+<section class="panel">
+  <div class="panel-head"><h2>Found at the guardhouse</h2></div>
+  {{ filters(q, 'Search found items') }}
+  {{ result_bar(found, 'found item', 'found items') }}
+  {% if found %}
+  <div class="cards">
+    {% for i in found %}
+    <article class="card">
+      {% if i.photo %}{{ gallery([{'file': i.photo}]) }}{% endif %}
+      <h3>{{ i.item_name }}</h3>
+      <p>{{ i.description }}</p>
+      <p class="muted">{{ i.location or 'Location not recorded' }} · found {{ i.created_at.strftime('%b %d, %Y') }}</p>
+      {% if i.my_claim %}<p>{{ status('claim', 'pending') }}</p>
+      {% else %}
+        {% if i.n_claims %}<p class="muted">{{ i.n_claims }} {{ 'person has' if i.n_claims == 1 else 'people have' }} claimed this. Security will verify each in person.</p>{% endif %}
+        <details class="inline"><summary>This is mine</summary>
+          <form method="post" action="{{ url_for('resident_claim', item_id=i.id) }}" class="stack">
+            {{ csrf() }}
+            <label>Prove it's yours<textarea name="claim_details" rows="3" required minlength="10" placeholder="Marks, contents, brand, where and when you lost it&hellip;"></textarea></label>
+            <p class="muted hint">Security will check this and your ID before releasing it.</p>
+            <div><button class="btn btn-small btn-primary">Send claim</button></div>
+          </form>
+        </details>
+      {% endif %}
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}{% if q %}{{ empty('No found items match “' ~ q ~ '”', 'Security adds items as they are handed in. Report your lost item and you’ll be notified of a likely match.', url_for('resident_lostfound'), 'Show all found items') }}{% else %}{{ empty('No found items at the guardhouse right now', 'Lost something? Report it and you’ll be notified when a similar item is handed in.') }}{% endif %}{% endif %}
+</section>
+
+<section class="panel">
+  <div class="panel-head"><h2>My claims</h2></div>
+  {% if my_claims %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Item</th><th>Status</th><th>Sent</th><th></th></tr></thead>
+    <tbody>{% for c in my_claims %}
+      <tr><td><b>{{ c.item_name }}</b></td>
+      <td>{{ status('claim', c.status) }}{% if c.decision_note and c.status == 'rejected' %}<br><span class="muted">{{ c.decision_note }}</span>{% endif %}</td>
+      <td class="muted">{{ c.created_at.strftime('%b %d, %Y') }}</td>
+      <td class="actions">{% if c.status == 'pending' %}<form method="post" action="{{ url_for('resident_claim_withdraw', claim_id=c.id) }}">{{ csrf() }}<button class="btn btn-small btn-ghost">Withdraw claim</button></form>{% endif %}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}{{ empty('You haven’t claimed anything', 'If you see your item in the list above, use Claim and bring a valid ID to the guardhouse.') }}{% endif %}
+</section>
+
+{% if my_found %}
+<section class="panel">
+  <div class="panel-head"><h2>Items I found</h2></div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Item</th><th>Status</th><th>Logged</th></tr></thead>
+    <tbody>{% for i in my_found %}
+      <tr><td><b>{{ i.item_name }}</b><br><span class="muted">{{ i.description }}</span></td>
+      <td>{{ status('found', 'open' if i.status == 'claimed' else i.status) }}{% if i.status == 'turnover' %}<br><span class="muted">Please bring it to the guardhouse.</span>{% endif %}{% if i.close_note and i.status == 'closed' %}<br><span class="muted">{{ i.close_note }}</span>{% endif %}</td>
+      <td class="muted">{{ i.created_at.strftime('%b %d, %Y') }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+</section>
+{% endif %}
+
+<section class="panel">
+  <div class="panel-head"><h2>My lost reports</h2></div>
+  {% if my_lost %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Item</th><th>Status</th><th>Filed</th><th></th></tr></thead>
+    <tbody>{% for i in my_lost %}
+      <tr><td><b>{{ i.item_name }}</b><br><span class="muted">{{ i.description }}</span>
+        {% if i.matches %}<br><span class="match-note">Possible match at the guardhouse: {% for m in i.matches %}<a href="{{ url_for('resident_lostfound', q=m.item_name) }}">{{ m.item_name }}</a>{{ ', ' if not loop.last }}{% endfor %}</span>{% endif %}</td>
+      <td>{{ status('lost', i.status) }}{% if i.close_note and i.status == 'closed' %}<br><span class="muted">{{ i.close_note }}</span>{% endif %}</td>
+      <td class="muted">{{ i.created_at.strftime('%b %d, %Y') }}</td>
+      <td class="actions">{% if i.status == 'open' %}<form method="post" action="{{ url_for('resident_lost_close', item_id=i.id) }}">{{ csrf() }}<button class="btn btn-small">I found it</button></form>{% endif %}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}{{ empty('No lost reports', 'Use “I lost something” and security will watch for it.') }}{% endif %}
+</section>
+
+<dialog id="lost-dialog">
+  <form method="post" action="{{ url_for('resident_lost_new') }}" enctype="multipart/form-data" class="stack">
+    {{ csrf() }}<h2>I lost something</h2>
+    <label>What is it?<input type="text" name="item_name" maxlength="120" required></label>
+    <label>Describe it<textarea name="description" rows="3" required minlength="5" placeholder="Color, brand, markings&hellip;"></textarea></label>
+    <label>Where did you lose it?<input type="text" name="location" maxlength="160"></label>
+    <label>Photo (optional)<input type="file" name="photo" accept="image/jpeg,image/png,image/webp,image/gif"></label>
+    <div class="dialog-actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn btn-primary">Report it</button></div>
+  </form>
+</dialog>
+
+<dialog id="found-dialog">
+  <form method="post" action="{{ url_for('resident_found_new') }}" enctype="multipart/form-data" class="stack">
+    {{ csrf() }}<h2>I found something</h2>
+    <p class="muted">Log it here, then bring it to the guardhouse. Security confirms they received it and handles the hand-over to its owner.</p>
+    <label>What is it?<input type="text" name="item_name" maxlength="120" required></label>
+    <label>Short description<textarea name="description" rows="3" required minlength="5" placeholder="Color, type, brand. Keep one detail to yourself so the owner can prove it's theirs."></textarea></label>
+    <label>Where did you find it?<input type="text" name="location" maxlength="160"></label>
+    <label>Photo (optional)<input type="file" name="photo" accept="image/jpeg,image/png,image/webp,image/gif" capture="environment"></label>
+    <p class="muted hint">Don't photograph IDs, cards, or anything showing a name or number.</p>
+    <div class="dialog-actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn btn-primary">Log it</button></div>
+  </form>
+</dialog>
+{% endblock %}

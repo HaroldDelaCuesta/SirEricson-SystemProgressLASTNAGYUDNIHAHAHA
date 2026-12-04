@@ -1,0 +1,73 @@
+{% extends 'layout.html' %}
+{% from '_macros.html' import csrf, tag, filters, pdf_button, gallery, timeline, stars, due, stage, severity, priority, empty, result_bar with context %}
+{% block title %}Reports{% endblock %}
+{% block content %}
+<header class="page-head"><h1>Resident reports</h1><div class="actions"><a class="btn" href="{{ url_for('sub_reports_map') }}">Map view</a>{{ pdf_button() }}</div></header>
+
+<div class="tabs">
+  <a class="{{ 'active' if not f.view }}" href="{{ url_for('sub_reports') }}">All</a>
+  <a class="{{ 'active' if f.view == 'new' }}" href="{{ url_for('sub_reports', view='new') }}">New, not reviewed</a>
+  <a class="{{ 'active' if f.view == 'unassigned' }}" href="{{ url_for('sub_reports', view='unassigned') }}">Not assigned</a>
+  <a class="{{ 'active' if f.view == 'overdue' }}" href="{{ url_for('sub_reports', view='overdue') }}">Overdue</a>
+  <a class="{{ 'active' if f.view == 'to_verify' }}" href="{{ url_for('sub_reports', view='to_verify') }}">To verify</a>
+  <a class="{{ 'active' if f.view == 'reopened' }}" href="{{ url_for('sub_reports', view='reopened') }}">Reopened</a>
+</div>
+
+{{ filters(f.q, 'Search description, resident, location or #',
+   [('status', 'Any status', [('pending','Pending'),('in_progress','In progress'),('completed','Completed'),('cancelled','Cancelled')], f.status), ('priority', 'Any priority', [('urgent','Urgent'),('high','High'),('normal','Normal'),('low','Low')], f.priority), ('severity', 'Any severity', [('high','Serious'),('medium','Moderate'),('low','Minor')], f.severity), ('category', 'Any category', cats, f.category)],
+   True, f.d1, f.d2) }}
+
+<section class="panel">
+  {{ result_bar(rows, 'report', 'reports') }}
+  {% if rows %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>#</th><th>Report</th><th>Status</th><th>Categorize, prioritize, assign</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td><a href="{{ url_for('sub_report_detail', report_id=r.id) }}">{{ r.id }}</a></td>
+        <td>
+          <b>{{ r.resident }}</b> <span class="muted">{{ r.address }}</span><br>
+          {{ r.description[:160] }}{{ '…' if r.description|length > 160 }}<br>
+          <span class="muted">{{ r.location or ('Pinned on map' if r.latitude is not none else 'No location given') }}{% if r.latitude is not none %} · 📍 pinned{% endif %} · filed {{ r.created_at.strftime('%b %d, %Y') }}</span>
+          {% if r.resident_response == 'reopened' and r.status not in ('completed', 'cancelled') %}<br>{{ tag('reopened') }} <span class="muted">{{ r.reopen_note }}</span>{% endif %}
+          {% if r.status == 'cancelled' %}<br><span class="muted">{{ r.cancel_message or 'Cancelled by the resident' }}{% if r.duplicate_of %} Duplicate of <a href="{{ url_for('sub_report_detail', report_id=r.duplicate_of) }}">#{{ r.duplicate_of }}</a>.{% endif %}</span>{% endif %}
+        </td>
+        <td>
+          {{ stage(r) }}<br>{{ severity(r.severity) }}<br>{{ priority(r.priority) }}
+          {% if r.status == 'pending' and not r.reviewed_at %}<form method="post" action="{{ url_for('sub_review', report_id=r.id) }}" class="mt">{{ csrf() }}<button class="btn btn-small">Mark reviewed</button></form>{% endif %}
+          {% if r.due_date %}<br><span class="muted">Due</span> {{ due(r.due_date, r.overdue) }}{% endif %}
+          {% if r.followers %}<br><span class="muted">+{{ r.followers }} following</span>{% endif %}
+          {% if r.status == 'completed' %}<br>
+            {% if r.verified %}{{ tag('active', 'verified') }}{% else %}
+            <form method="post" action="{{ url_for('sub_verify', report_id=r.id) }}" class="mt">{{ csrf() }}<button class="btn btn-small btn-primary">Verify fix</button></form>{% endif %}
+            {% if r.rating %}<br>{{ stars(r.rating) }}{% endif %}
+          {% endif %}
+        </td>
+        <td>
+          {% if r.status in ('completed', 'cancelled') %}
+          <span class="muted">Locked: this report is {{ r.status }}.</span>
+          {% else %}
+          <form method="post" action="{{ url_for('sub_assign', report_id=r.id) }}" class="inline-form">
+            {{ csrf() }}
+            <input type="text" name="category" value="{{ r.category }}" list="categories" aria-label="Category" placeholder="Category">
+            <select name="priority" aria-label="Priority">{% for p in priorities %}<option value="{{ p }}" {{ 'selected' if r.priority == p }}>{{ p|capitalize }}</option>{% endfor %}</select>
+            {% if r.status == 'in_progress' %}<input type="text" value="{{ r.assignee }}" disabled aria-label="Assigned to (locked)">
+            {% else %}<select name="assigned_to" aria-label="Assign to"><option value="">Unassigned</option>{% for s in staff %}<option value="{{ s.id }}" {{ 'selected' if r.assigned_to == s.id }}>{{ s.full_name }}</option>{% endfor %}</select>
+            {% endif %}
+            <input type="date" name="due_date" value="{{ r.due_date.isoformat() if r.due_date }}" aria-label="Due date" title="Due date">
+            <button class="btn btn-small btn-primary">Save</button>
+          </form>
+          {% if r.status == 'in_progress' %}<p class="lock-note">Work has started, so {{ r.assignee }} stays assigned. They can return the task if needed.</p>{% endif %}
+          {% if r.status == 'pending' %}{% include 'subdivision/_cancel_form.html' %}{% endif %}
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}{% if request.args %}{{ empty('No reports match these filters', 'Clear the filters to see every report.', request.path, 'Clear filters') }}{% else %}{{ empty('No reports yet', 'Reports appear here as soon as residents submit them.') }}{% endif %}{% endif %}
+</section>
+<datalist id="categories">{% for c in categories %}<option>{{ c }}</option>{% endfor %}</datalist>
+{% if not staff %}<p class="muted">No active maintenance personnel yet. The system administrator can add them under Accounts.</p>{% endif %}
+{% endblock %}

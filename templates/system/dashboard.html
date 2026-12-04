@@ -1,0 +1,57 @@
+{% extends 'layout.html' %}
+{% from '_macros.html' import csrf, attention, metrics, empty, status with context %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div><p class="eyebrow">System administration</p><h1>System health</h1></div>
+  <div class="quick-actions"><a class="btn" href="{{ url_for('sys_backup') }}">Back up now</a><a class="btn btn-primary" href="{{ url_for('sys_accounts') }}">Accounts</a></div>
+</header>
+{% if not stats.schema_ok %}<div class="banner bad"><b>Database update needed.</b> This version of the app expects database version {{ stats.schema_needed }}, but the database reports {{ stats.schema or 'an older version' }}. Run <code>upgrade_v6.sql</code> and <code>upgrade_v7.sql</code> in phpMyAdmin (only the ones you haven't run yet) (see README), then reload.</div>{% endif %}
+
+{{ attention([
+  {'n': stats.pending, 'label': 'Verified sign-ups to activate', 'hint': 'The subdivision office already confirmed residency.', 'url': url_for('sys_accounts', status='verified'), 'tone': 'warn'},
+  {'n': stats.errors, 'label': 'Errors in the last 7 days', 'url': url_for('sys_errors'), 'tone': 'bad'},
+  {'n': stats.failed_logins if stats.failed_logins > 5 else 0, 'label': 'Failed logins in 24 h', 'hint': 'More than usual. Check for guessing attempts.', 'url': url_for('sys_logins', result='failed'), 'tone': 'warn'},
+  {'n': '7+' if stats.backup_due else 0, 'label': 'Days since the last backup', 'hint': ('Last: ' ~ stats.last_backup.strftime('%b %d, %Y')) if stats.last_backup else 'No backup has been downloaded yet.', 'url': url_for('sys_backup'), 'tone': 'warn'},
+], 'All systems normal. No sign-ups, errors or backups need attention.') }}
+
+<section class="panel">
+  <div class="panel-head"><h2>Ready to activate</h2><a href="{{ url_for('sys_accounts', status='verified') }}">All verified sign-ups</a></div>
+  <p class="muted">Residents appear here after the subdivision office verifies them.{% if stats.at_office %} {{ stats.at_office }} more {{ 'is' if stats.at_office == 1 else 'are' }} still waiting at the subdivision office.{% endif %}</p>
+  {% if pending %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Name</th><th>Home</th><th>Verified by the office</th><th>Sent</th><th></th></tr></thead>
+    <tbody>
+    {% for u in pending %}
+      <tr><td><b>{{ u.full_name }}</b><br><span class="muted">{{ u.email }}</span></td><td>{{ u.address }}{% if u.residency %}<br><span class="muted">{{ RESIDENCY_TYPES.get(u.residency, u.residency) }}</span>{% endif %}</td><td>{% if u.verified_at %}{{ u.verifier or 'Subdivision office' }} · {{ u.verified_at.strftime('%b %d') }}<br><span class="muted">{{ u.verify_note or '' }}</span>{% else %}<span class="muted">Staff account</span>{% endif %}</td><td class="muted nowrap">{{ (u.submitted_at or u.created_at).strftime('%b %d, %Y') }}</td>
+        <td class="actions"><form method="post" action="{{ url_for('sys_set_status', user_id=u.id) }}">{{ csrf() }}<input type="hidden" name="action" value="approve"><button class="btn btn-small btn-primary" data-confirm="Activate {{ u.full_name }}'s account?">Activate</button></form><a class="btn btn-small" href="{{ url_for('sys_accounts', q=u.email) }}">Review</a></td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}{{ empty('No one is ready to activate', 'New resident sign-ups go to the subdivision office first. Once verified there, they appear here.') }}{% endif %}
+</section>
+
+<div class="two-col">
+  <section class="panel">
+    <div class="panel-head"><h2>Recent activity</h2><a href="{{ url_for('sys_audit') }}">Activity log</a></div>
+    {% if activity %}<ul class="feed">{% for a in activity %}
+      <li><span><b>{{ a.action }}</b> <span class="muted">{{ a.detail }}</span><br><span class="muted">{{ a.full_name or 'system' }}</span></span><span class="muted nowrap">{{ a.created_at.strftime('%b %d, %H:%M') }}</span></li>
+    {% endfor %}</ul>{% else %}{{ empty('Nothing logged yet') }}{% endif %}
+  </section>
+  <section class="panel">
+    <div class="panel-head"><h2>Latest errors</h2><a href="{{ url_for('sys_errors') }}">Error log</a></div>
+    {% if errors %}<ul class="feed">{% for e in errors %}
+      <li><span><b>{{ e.path }}</b><br><span class="muted">{{ e.message[:110] }}</span></span><span class="muted nowrap">{{ e.created_at.strftime('%b %d, %H:%M') }}</span></li>
+    {% endfor %}</ul>{% else %}{{ empty('No errors recorded') }}{% endif %}
+  </section>
+</div>
+
+{{ metrics([
+  {'n': stats.total, 'label': 'Active accounts', 'url': url_for('sys_accounts', status='active')},
+  {'n': stats.counts.get('resident', 0), 'label': 'Residents', 'url': url_for('sys_accounts', role='resident')},
+  {'n': stats.counts.get('maintenance', 0) + stats.counts.get('security', 0), 'label': 'Maintenance & security'},
+  {'n': stats.counts.get('subadmin', 0), 'label': 'Subdivision admins', 'url': url_for('sys_accounts', role='subadmin')},
+  {'n': stats.online, 'label': 'Online now', 'url': url_for('sys_sessions')},
+  {'n': stats.last_backup.strftime('%b %d') if stats.last_backup else 'Never', 'label': 'Last backup', 'url': url_for('sys_backup')},
+]) }}
+{% endblock %}

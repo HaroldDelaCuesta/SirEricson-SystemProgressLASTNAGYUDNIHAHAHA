@@ -1,0 +1,40 @@
+{% extends 'layout.html' %}
+{% from '_macros.html' import due, severity, priority, status, attention, metrics, empty with context %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div><p class="eyebrow">Maintenance</p><h1>Today's work</h1></div>
+  <div class="quick-actions"><a class="btn" href="{{ url_for('maintenance_history') }}">Work history</a><a class="btn btn-primary" href="{{ url_for('maintenance_tasks') }}">All my tasks</a></div>
+</header>
+
+{{ attention([
+  {'n': stats.overdue, 'label': 'Overdue', 'hint': 'Past the due date set by the office.', 'url': url_for('maintenance_tasks', status='overdue'), 'tone': 'bad'},
+  {'n': stats.reopened, 'label': 'Reopened by residents', 'hint': 'The resident says it is not fixed yet.', 'url': url_for('maintenance_tasks', status='reopened'), 'tone': 'bad'},
+  {'n': stats.not_started, 'label': 'Not started yet', 'hint': 'New assignments. Open one and mark it In progress.', 'url': url_for('maintenance_tasks', status='pending'), 'tone': 'warn'},
+  {'n': stats.soon, 'label': 'Due in the next 3 days', 'url': url_for('maintenance_tasks', status='soon'), 'tone': 'info'},
+]) }}
+
+<section class="panel">
+  <div class="panel-head"><h2>Do these first</h2><span class="muted">Most urgent first, then the nearest due date</span></div>
+  {% if upnext %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>#</th><th>Job</th><th>Reported by</th><th>Reported as</th><th>Priority</th><th>Due</th><th>Status</th><th></th></tr></thead>
+    <tbody>{% for t in upnext %}
+      <tr><td class="id">{{ t.id }}</td>
+        <td><a href="{{ url_for('maintenance_task', task_id=t.id) }}"><b>{{ t.category }}</b></a><br><span class="muted">{{ t.location or 'See map pin' }}{% if t.latitude is not none %} · 📍 pinned{% endif %}</span></td>
+        <td>{{ t.reporter }}{% if t.followers %}<br><span class="muted">+{{ t.followers }} neighbor(s)</span>{% endif %}</td>
+        <td>{{ severity(t.severity) }}</td>
+        <td>{{ priority(t.priority) }}</td>
+        <td>{{ due(t.due_date, t.overdue) }}</td>
+        <td>{{ status('task', t.status) }}{% if t.resident_response == 'reopened' %}<br>{{ status('stage', 'reopened') }}{% endif %}</td>
+        <td class="actions"><a class="btn btn-small btn-primary" href="{{ url_for('maintenance_task', task_id=t.id) }}">Open</a></td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}{{ empty('No open tasks', 'New assignments from the subdivision office appear here and in your notifications.', url_for('maintenance_history'), 'See finished work') }}{% endif %}
+</section>
+
+{{ metrics([
+  {'n': stats.open, 'label': 'Open tasks', 'url': url_for('maintenance_tasks')},
+  {'n': stats.done_month, 'label': 'Completed this month', 'url': url_for('maintenance_history')},
+]) }}
+{% endblock %}

@@ -1,0 +1,57 @@
+{% extends 'layout.html' %}
+{% from '_macros.html' import stage, severity, emergency, attention, metrics, empty with context %}
+{% block title %}Home{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div><p class="eyebrow">Resident</p><h1>Welcome, {{ session.name.split(' ')[0] }}</h1></div>
+  <div class="quick-actions">
+    <a class="btn" href="{{ url_for('resident_visitors') }}">Expecting a visitor?</a>
+    <a class="btn" href="{{ url_for('resident_lostfound') }}">Lost or found something?</a>
+    <a class="btn btn-primary" href="{{ url_for('resident_report_new') }}">Report a problem</a>
+  </div>
+</header>
+{{ emergency(emergency_note) }}
+
+{{ attention([
+  {'n': stats.confirm, 'label': 'Fixed? Please confirm', 'hint': 'Maintenance marked these done. Confirm, or reopen if not.', 'url': url_for('resident_reports', view='confirm'), 'tone': 'warn'},
+  {'n': stats.to_ack, 'label': 'Notices to acknowledge', 'hint': 'The office asked residents to confirm they read these.', 'url': url_for('community_board'), 'tone': 'bad'},
+  {'n': stats.turnover, 'label': 'Bring found items to the guardhouse', 'hint': 'Security lists them for the owner once received.', 'url': url_for('resident_lostfound'), 'tone': 'info'},
+  {'n': stats.claims, 'label': 'Claims waiting for your ID check', 'hint': 'Bring a valid ID to the guardhouse.', 'url': url_for('resident_lostfound'), 'tone': 'info'},
+]) }}
+
+<div class="two-col">
+  <section class="panel">
+    <div class="panel-head"><h2>My reports</h2><a href="{{ url_for('resident_reports') }}">All reports</a></div>
+    {% if reports %}
+    <div class="table-wrap"><table>
+      <thead><tr><th>#</th><th>Problem</th><th>Status</th><th>Updated</th></tr></thead>
+      <tbody>{% for r in reports %}
+        <tr><td class="id">{{ r.id }}</td>
+          <td><a href="{{ url_for('resident_report_detail', report_id=r.id) }}"><b>{{ r.category }}</b></a> {{ severity(r.severity) }}<br><span class="muted">{{ r.location or 'Pinned on the map' }}</span></td>
+          <td>{{ stage(r) }}</td>
+          <td class="muted nowrap">{{ (r.updated_at or r.created_at).strftime('%b %d') }}</td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+    {% else %}{{ empty('No reports yet', 'Spotted a broken streetlight, clogged drain or uncollected garbage? Report it with a photo and a map pin.', url_for('resident_report_new'), 'Report a problem') }}{% endif %}
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>Community</h2><a href="{{ url_for('community_board') }}">Community board</a></div>
+    {% if news or upcoming %}
+    <ul class="feed">
+      {% for a in news %}<li><span><span class="kind kind-{{ a.kind }}">{{ ANN_KINDS[a.kind] }}</span>{% if a.pinned %} <span class="pin-mark">Pinned</span>{% endif %}<br>
+        <a href="{{ url_for('community_board', _anchor='post-' ~ a.id) }}"><b>{{ a.title }}</b></a><br><span class="muted">{{ a.body[:110] }}{{ '…' if a.body|length > 110 }}</span></span></li>{% endfor %}
+      {% for a in upcoming %}<li><span><span class="kind kind-activity">{{ ANN_KINDS['activity'] }}</span><br>
+        <a href="{{ url_for('community_board', _anchor='post-' ~ a.id) }}"><b>{{ a.title }}</b></a>{% if a.venue %}<br><span class="muted">{{ a.venue }}</span>{% endif %}</span>
+        <span class="date-chip"><b>{{ a.event_date.strftime('%d') }}</b>{{ a.event_date.strftime('%b') }}</span></li>{% endfor %}
+    </ul>
+    {% else %}{{ empty('Nothing posted yet', 'Notices from the office and upcoming activities will appear here.') }}{% endif %}
+  </section>
+</div>
+
+{{ metrics([
+  {'n': stats.open, 'label': 'My open reports', 'url': url_for('resident_reports')},
+  {'n': stats.total, 'label': 'Reports filed', 'url': url_for('resident_reports')},
+  {'n': stats.following, 'label': 'Neighbors\' reports I follow', 'url': url_for('resident_reports')},
+]) }}
+{% endblock %}

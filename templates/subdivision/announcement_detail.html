@@ -1,0 +1,29 @@
+{% extends 'layout.html' %}
+{% from '_macros.html' import tag, post_status with context %}
+{% block title %}{{ a.title }}{% endblock %}
+{% block content %}
+<header class="page-head"><h1>{{ a.title }}</h1><div class="actions"><a class="btn" href="{{ url_for('sub_announcement_edit', ann_id=a.id) }}">Edit</a><a class="btn" href="{{ url_for('sub_announcements') }}">All posts</a></div></header>
+<div class="two-col">
+  <section class="panel">
+    <p><span class="kind kind-{{ a.kind }}">{{ ANN_KINDS[a.kind] }}</span> {{ post_status(a) }}</p>
+    <p class="muted">By {{ a.author }} · {{ a.created_at.strftime('%b %d, %Y %H:%M') }}{% if a.expires_on %} · shown until {{ a.expires_on.strftime('%b %d, %Y') }}{% endif %}</p>
+    {% if a.kind == 'activity' %}<p><b>{{ a.event_date.strftime('%A, %b %d, %Y') if a.event_date }}{% if a.event_time %} · {{ a.event_time|hhmm(True) }}{% endif %}</b>{% if a.venue %} · {{ a.venue }}{% endif %}</p>{% endif %}
+    <p class="prewrap">{{ a.body }}</p>
+  </section>
+  <section class="panel">
+    {% if a.rsvp_enabled %}
+    <h2>RSVPs</h2>
+    <p class="muted">{{ rsvps|selectattr('response','equalto','going')|list|length }} going · {{ rsvps|selectattr('response','equalto','interested')|list|length }} interested</p>
+    {% if rsvps %}<ul class="feed">{% for r in rsvps %}<li><span>{{ r.full_name }}<br><span class="muted">{{ r.address or '' }}</span></span>{{ tag('active' if r.response == 'going' else 'info', r.response) }}</li>{% endfor %}</ul>
+    {% else %}<p class="empty muted">No RSVPs yet.</p>{% endif %}
+    {% endif %}
+    {% if a.requires_ack or a.kind == 'alert' %}
+    <h2 class="mt">Acknowledged</h2>
+    <p class="muted">{{ acks|length }} account(s) · {{ residents }} active residents in total</p>
+    {% if acks %}<ul class="feed">{% for k in acks %}<li><span>{{ k.full_name }} <span class="muted">{{ role_labels[k.role] }}</span></span><span class="muted nowrap">{{ k.created_at.strftime('%b %d, %H:%M') }}</span></li>{% endfor %}</ul>
+    {% else %}<p class="empty muted">No one has acknowledged it yet.</p>{% endif %}
+    {% endif %}
+    {% if not a.rsvp_enabled and not a.requires_ack and a.kind != 'alert' %}<p class="empty muted">This post doesn't collect RSVPs or acknowledgments.</p>{% endif %}
+  </section>
+</div>
+{% endblock %}

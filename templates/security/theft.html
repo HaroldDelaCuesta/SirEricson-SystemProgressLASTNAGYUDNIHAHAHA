@@ -1,0 +1,30 @@
+{% extends 'layout.html' %}
+{% from '_macros.html' import status, filters, empty, result_bar with context %}
+{% block title %}Theft reports{% endblock %}
+{% block content %}
+<header class="page-head"><div><p class="eyebrow">Security desk</p><h1>Theft reports</h1></div></header>
+<div class="tabs">
+  <a class="{{ 'active' if view == 'active' and not status }}" href="{{ url_for('security_theft') }}">Open</a>
+  <a class="{{ 'active' if view == 'mine' }}" href="{{ url_for('security_theft', view='mine') }}">Assigned to me</a>
+  <a class="{{ 'active' if status == 'resolved' }}" href="{{ url_for('security_theft', status='resolved') }}">Resolved</a>
+  <a class="{{ 'active' if status == 'closed' }}" href="{{ url_for('security_theft', status='closed') }}">Closed</a>
+</div>
+{{ filters(q, 'Search item, place or resident') }}
+<section class="panel">
+  {% if rows %}
+  {{ result_bar(rows, 'report', 'reports') }}
+  <div class="table-wrap"><table>
+    <thead><tr><th>#</th><th>What was taken</th><th>Resident</th><th>Status</th><th>Assigned to</th><th>Reported</th></tr></thead>
+    <tbody>{% for t in rows %}
+      <tr><td class="id">{{ t.id }}</td>
+        <td><a href="{{ url_for('security_theft_detail', report_id=t.id) }}"><b>{{ t.stolen_items }}</b></a><br><span class="muted">{{ t.location or 'Place not given' }}</span></td>
+        <td>{{ t.resident }}<br><span class="muted">{{ t.address or '' }}</span></td>
+        <td>{{ status('theft', t.status) }}{% if t.police_ref %}<br><span class="muted">Blotter {{ t.police_ref }}</span>{% endif %}</td>
+        <td>{{ 'You' if t.assigned_to == g.user.id else (t.assignee or 'Nobody yet') }}</td>
+        <td class="muted nowrap">{{ t.created_at.strftime('%b %d, %H:%M') }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% elif view == 'mine' %}{{ empty('Nothing assigned to you', 'Theft reports assigned to you appear here.') }}
+  {% else %}{{ empty('No theft reports here', 'When a resident reports a theft, it shows up here and in your notifications.') }}{% endif %}
+</section>
+{% endblock %}

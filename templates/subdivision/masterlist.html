@@ -1,0 +1,56 @@
+{% extends 'layout.html' %}
+{% from '_macros.html' import csrf, filters, empty, result_bar with context %}
+{% block title %}Residents' masterlist{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div><p class="eyebrow">Resident verification</p><h1>Residents' masterlist</h1></div>
+  <div class="quick-actions">
+    <a class="btn" href="{{ url_for('sub_masterlist', format='csv', q=q or None) }}">Download as CSV</a>
+    <button class="btn" data-open="import-dialog">Import list</button>
+    <button class="btn btn-primary" data-open="add-dialog">Add a resident</button>
+  </div>
+</header>
+<p class="muted">The homeowners' association list of who lives at each Phase, Block and Lot. Every sign-up is compared with it automatically,
+  so you can see at a glance whether the applicant is listed. Only the subdivision office sees this list. {{ total }} {{ 'person' if total == 1 else 'people' }} listed.</p>
+{{ filters(q, 'Search name, block, lot or note') }}
+<section class="panel">
+  {% if rows %}
+  {{ result_bar(rows, 'entry', 'entries') }}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Phase</th><th>Block</th><th>Lot</th><th>Name</th><th>Note</th><th>Added</th><th></th></tr></thead>
+    <tbody>{% for r in rows %}
+      <tr><td>{{ r.phase or '—' }}</td><td>{{ r.block }}</td><td>{{ r.lot }}</td><td><b>{{ r.full_name }}</b></td>
+        <td class="muted">{{ r.note or '' }}</td><td class="muted nowrap">{{ r.created_at.strftime('%b %d, %Y') }}{% if r.adder %}<br>{{ r.adder }}{% endif %}</td>
+        <td class="actions"><form method="post" action="{{ url_for('sub_masterlist_delete', entry_id=r.id) }}">{{ csrf() }}<button class="btn btn-small btn-ghost" data-confirm="Remove {{ r.full_name }} from the masterlist?">Remove</button></form></td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% elif q %}{{ empty('No one matches “' ~ q ~ '”', '', url_for('sub_masterlist'), 'Clear search') }}
+  {% else %}{{ empty('The masterlist is empty', 'Import the HOA residents list (copy the rows from Excel, or upload a CSV file) so sign-ups are checked automatically.', None, None) }}
+    <p class="empty-actions"><button class="btn btn-primary btn-small" data-open="import-dialog">Import list</button></p>{% endif %}
+</section>
+
+<dialog id="add-dialog">
+  <form method="post" action="{{ url_for('sub_masterlist_add') }}" class="stack">
+    {{ csrf() }}<h2>Add a resident</h2>
+    <div class="row3">
+      <label><span>Phase <span class="optional">(if any)</span></span><input type="text" name="phase" maxlength="20"></label>
+      <label>Block<input type="text" name="block" maxlength="20" required></label>
+      <label>Lot<input type="text" name="lot" maxlength="20" required></label>
+    </div>
+    <label>Full name<input type="text" name="full_name" maxlength="120" required></label>
+    <label><span>Note <span class="optional">(optional)</span></span><input type="text" name="note" maxlength="160" placeholder="e.g. owner, tenant until Dec 2027"></label>
+    <div class="dialog-actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn btn-primary">Add</button></div>
+  </form>
+</dialog>
+
+<dialog id="import-dialog" class="dialog-wide">
+  <form method="post" action="{{ url_for('sub_masterlist_import') }}" enctype="multipart/form-data" class="stack">
+    {{ csrf() }}<h2>Import the residents list</h2>
+    <p class="muted">One person per line: <b>phase, block, lot, full name</b>, and optionally a note. Leave phase empty if the subdivision has no phases.
+      You can paste rows copied straight from Excel. People already listed at the same lot are skipped.</p>
+    <label>Paste rows<textarea name="rows" rows="8" placeholder="2, 4, 12, Juan Dela Cruz, owner&#10;2, 4, 12, Maria Dela Cruz&#10;, 7, 3, Ana Reyes, tenant"></textarea></label>
+    <label><span>…or upload a CSV file <span class="optional">(2 MB at most)</span></span><input type="file" name="file" accept=".csv,text/csv,text/plain"></label>
+    <div class="dialog-actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn btn-primary">Import</button></div>
+  </form>
+</dialog>
+{% endblock %}

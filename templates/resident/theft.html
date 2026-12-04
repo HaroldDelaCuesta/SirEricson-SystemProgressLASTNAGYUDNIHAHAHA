@@ -1,0 +1,25 @@
+{% extends 'layout.html' %}
+{% from '_macros.html' import status, empty, emergency with context %}
+{% block title %}Theft reports{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div><p class="eyebrow">Security desk</p><h1>Theft reports</h1></div>
+  <a class="btn btn-primary" href="{{ url_for('resident_theft_new') }}">Report a theft</a>
+</header>
+<div class="emergency-note" role="note"><b>Happening now, or is someone in danger?</b> Call 911 or go to the guardhouse right away. Don't use this form.</div>
+<p class="muted">Use this to tell the security desk that something was stolen, so guards can check and watch for it, and so it's on record for the subdivision.
+  It isn't a police report: for that, file a blotter at the barangay or police station.</p>
+<section class="panel">
+  {% if rows %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>#</th><th>What was taken</th><th>Status</th><th>Handled by</th><th>Reported</th></tr></thead>
+    <tbody>{% for t in rows %}
+      <tr><td class="id">{{ t.id }}</td>
+        <td><a href="{{ url_for('resident_theft_detail', report_id=t.id) }}"><b>{{ t.stolen_items }}</b></a><br><span class="muted">{{ t.location or 'Place not given' }}</span></td>
+        <td>{{ status('theft', t.status) }}</td><td>{{ t.assignee or 'Security desk' }}</td>
+        <td class="muted nowrap">{{ t.created_at.strftime('%b %d, %Y') }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}{{ empty('No theft reports', 'We hope it stays that way. If something is stolen, report it here so the security desk can act on it.', url_for('resident_theft_new'), 'Report a theft') }}{% endif %}
+</section>
+{% endblock %}

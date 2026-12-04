@@ -1,0 +1,23 @@
+{% extends 'layout.html' %}
+{% from '_macros.html' import csrf, tag, filters, pdf_button, gallery, timeline, stars, due, severity, priority, status, empty, result_bar with context %}
+{% block title %}My tasks{% endblock %}
+{% block content %}
+<header class="page-head"><h1>My tasks</h1></header>
+{{ filters(q, 'Search my tasks', [('status','Open tasks',[('pending','Not started'),('in_progress','In progress'),('overdue','Overdue'),('soon','Due in 3 days'),('reopened','Reopened')],view if view != 'open' else ''),('priority','Any priority',[('urgent','Urgent'),('high','High'),('normal','Normal'),('low','Low')],priority)]) }}
+<section class="panel">
+  {{ result_bar(rows, 'task', 'tasks') }}
+  {% if rows %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>#</th><th>Job</th><th>Reported by</th><th>Priority</th><th>Due</th><th>Status</th><th></th></tr></thead>
+    <tbody>{% for t in rows %}
+      <tr><td class="id">{{ t.id }}</td>
+      <td><b>{{ t.category }}</b> · {{ t.location or 'No location' }}<br><span class="muted">{{ t.description[:120] }}{{ '…' if t.description|length > 120 }}</span></td>
+      <td>{{ t.reporter }}{% if t.followers %}<br><span class="muted">+{{ t.followers }} neighbor(s)</span>{% endif %}</td>
+      <td>{{ priority(t.priority) }}<br>{{ severity(t.severity) }}{% if t.latitude is not none %}<br><span class="muted">📍 pinned</span>{% endif %}</td><td>{{ due(t.due_date, t.overdue) }}</td>
+      <td>{{ status('task', t.status) }}{% if t.resident_response == 'reopened' %}<br>{{ status('stage', 'reopened') }}{% endif %}</td>
+      <td class="actions"><a class="btn btn-small btn-primary" href="{{ url_for('maintenance_task', task_id=t.id) }}">Open</a></td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}{% if request.args %}{{ empty('No tasks match', '', url_for('maintenance_tasks'), 'Show all open tasks') }}{% else %}{{ empty('No open tasks', 'New assignments from the subdivision office appear here and in your notifications.', url_for('maintenance_history'), 'See finished work') }}{% endif %}{% endif %}
+</section>
+{% endblock %}

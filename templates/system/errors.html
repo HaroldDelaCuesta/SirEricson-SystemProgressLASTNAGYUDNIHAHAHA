@@ -1,0 +1,16 @@
+{% extends 'layout.html' %}
+{% from '_macros.html' import csrf, tag, filters, empty, result_bar with context %}
+{% block title %}Error log{% endblock %}
+{% block content %}
+<header class="page-head"><h1>Error log</h1></header>
+{{ filters(q, 'Search page or message', [], True, d1, d2) }}
+<section class="panel">
+  {{ result_bar(rows, 'error', 'errors') }}
+  {% if rows %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>When</th><th>Page</th><th>User</th><th>Message</th></tr></thead>
+    <tbody>{% for e in rows %}<tr><td class="muted nowrap">{{ e.created_at.strftime('%b %d, %Y %H:%M') }}</td><td>{{ e.path }}</td><td>{{ e.full_name or '—' }}</td><td>{{ e.message }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}{{ empty('No errors recorded', 'Unexpected problems and failed emails are listed here.') }}{% endif %}
+</section>
+{% endblock %}

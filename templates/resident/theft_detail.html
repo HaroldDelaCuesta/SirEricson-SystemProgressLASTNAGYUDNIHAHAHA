@@ -1,0 +1,28 @@
+{% extends 'layout.html' %}
+{% from '_macros.html' import csrf, status, timeline, gallery with context %}
+{% block title %}Theft report #{{ t.id }}{% endblock %}
+{% block content %}
+<header class="page-head"><div><p class="eyebrow">Theft report #{{ t.id }}</p><h1>{{ t.stolen_items }}</h1></div><a class="btn" href="{{ url_for('resident_theft') }}">All my theft reports</a></header>
+{% if matches %}<div class="banner"><b>Possibly at the guardhouse:</b> {% for m in matches %}<a href="{{ url_for('resident_lostfound', q=m.item_name) }}">{{ m.item_name }}</a>{{ ', ' if not loop.last }}{% endfor %}. Open lost &amp; found to claim it if it's yours.</div>{% endif %}
+<div class="two-col">
+  <section class="panel">
+    <dl class="kv">
+      <dt>Status</dt><dd>{{ status('theft', t.status) }}</dd>
+      <dt>Handled by</dt><dd>{{ t.assignee or 'Security desk' }}</dd>
+      <dt>What happened</dt><dd class="prewrap">{{ t.description }}</dd>
+      <dt>Where</dt><dd>{{ t.location or '—' }}</dd>
+      <dt>When</dt><dd>{{ t.occurred_at.strftime('%b %d, %Y %H:%M') if t.occurred_at else '—' }}</dd>
+      <dt>Reported</dt><dd>{{ t.created_at.strftime('%b %d, %Y %H:%M') }}</dd>
+      {% if t.outcome %}<dt>Outcome</dt><dd>{{ t.outcome }}</dd>{% endif %}
+      <dt>Blotter number</dt><dd>{{ t.police_ref or 'Not given' }}</dd>
+    </dl>
+    {% if t.photo %}<div class="mt">{{ gallery([{'file': t.photo}]) }}</div>{% endif %}
+    {% if not t.police_ref and t.status in ('open', 'investigating', 'referred') %}
+    <form method="post" action="{{ url_for('resident_theft_blotter', report_id=t.id) }}" class="inline-form mt">{{ csrf() }}
+      <input type="text" name="police_ref" maxlength="80" placeholder="Blotter number" aria-label="Barangay or police blotter number" required>
+      <button class="btn btn-small">Add blotter number</button></form>
+    {% endif %}
+  </section>
+  <section class="panel"><h2>Updates</h2><br>{{ timeline(history) }}</section>
+</div>
+{% endblock %}

@@ -1,0 +1,35 @@
+{% extends 'layout.html' %}
+{% from '_macros.html' import csrf, status, timeline, gallery with context %}
+{% block title %}Theft report #{{ t.id }}{% endblock %}
+{% block content %}
+<header class="page-head"><div><p class="eyebrow">Theft report #{{ t.id }}</p><h1>{{ t.stolen_items }}</h1></div><a class="btn" href="{{ url_for('security_theft') }}">All theft reports</a></header>
+{% if matches %}<div class="banner"><b>Found items that may match:</b> {% for m in matches %}<a href="{{ url_for('security_item', item_id=m.id) }}">#{{ m.id }} {{ m.item_name }}</a>{{ ', ' if not loop.last }}{% endfor %}</div>{% endif %}
+<div class="two-col">
+  <section class="panel">
+    <dl class="kv">
+      <dt>Status</dt><dd>{{ status('theft', t.status) }}</dd>
+      <dt>Assigned to</dt><dd>{{ 'You' if t.assigned_to == g.user.id else (t.assignee or 'Nobody yet') }}
+        {% if t.assigned_to != g.user.id and t.status in ('open','investigating','referred') %}<form method="post" action="{{ url_for('security_theft_take', report_id=t.id) }}" class="inline">{{ csrf() }}<button class="btn btn-small">Take it</button></form>{% endif %}</dd>
+      <dt>Resident</dt><dd><b>{{ t.resident }}</b><br><span class="muted">{{ t.address or '' }}{% if t.phone %} · {{ t.phone }}{% endif %}</span></dd>
+      <dt>What happened</dt><dd class="prewrap">{{ t.description }}</dd>
+      <dt>Where</dt><dd>{{ t.location or '—' }}</dd>
+      <dt>When</dt><dd>{{ t.occurred_at.strftime('%b %d, %Y %H:%M') if t.occurred_at else 'Not given' }}</dd>
+      <dt>Reported</dt><dd>{{ t.created_at.strftime('%b %d, %Y %H:%M') }}</dd>
+      {% if t.outcome %}<dt>Outcome</dt><dd>{{ t.outcome }}</dd>{% endif %}
+    </dl>
+    {% if t.photo %}<div class="mt">{{ gallery([{'file': t.photo}]) }}</div>{% endif %}
+  </section>
+  <section class="panel">
+    <h2>Update</h2><br>
+    <form method="post" action="{{ url_for('security_theft_update', report_id=t.id) }}" class="stack">{{ csrf() }}
+      <label>Status<select name="status">{% for s in statuses %}<option value="{{ s }}" {{ 'selected' if t.status == s }}>{{ status_of('theft', s)[0] }}</option>{% endfor %}</select></label>
+      <label><span>Note <span class="optional">(required to resolve or close)</span></span><textarea name="note" rows="3" maxlength="500" placeholder="What you checked or found. e.g. CCTV at the gate reviewed, nothing seen."></textarea></label>
+      <label class="checkline"><input type="checkbox" name="internal" value="1"><span>Staff-only note (the resident won't see it)</span></label>
+      <label>Barangay / police blotter number<input type="text" name="police_ref" value="{{ t.police_ref or '' }}" maxlength="80"></label>
+      <div><button class="btn btn-primary">Save update</button></div>
+    </form>
+    <h2 class="mt">Timeline</h2><br>
+    {{ timeline(history) }}
+  </section>
+</div>
+{% endblock %}

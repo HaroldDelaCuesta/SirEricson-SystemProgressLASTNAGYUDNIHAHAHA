@@ -1,0 +1,48 @@
+{% extends 'layout.html' %}
+{% from '_macros.html' import csrf, tag, gallery, timeline, lf_status, status with context %}
+{% block title %}Item #{{ r.id }}{% endblock %}
+{% block content %}
+<header class="page-head"><h1>#{{ r.id }} {{ r.item_name }}</h1><a class="btn" href="{{ url_for('sub_lostfound') }}">All items</a></header>
+{% set pend = claims|selectattr('status', 'equalto', 'pending')|list %}
+<div class="two-col">
+  <section class="panel">
+    <h2>Record</h2><br>
+    <dl class="kv">
+      <dt>Type</dt><dd>{{ 'Found item' if r.kind == 'found' else 'Lost report' }}</dd>
+      <dt>Status</dt><dd>{{ lf_status(r) }}</dd>
+      <dt>Description</dt><dd>{{ r.description }}</dd>
+      {% if r.hidden_detail %}<dt>Staff-only detail</dt><dd>{{ r.hidden_detail }}</dd>{% endif %}
+      <dt>Where</dt><dd>{{ r.location or '—' }}</dd>
+      <dt>Logged by</dt><dd>{{ r.reporter }} ({{ role_labels[r.reporter_role] }}) · {{ r.created_at.strftime('%b %d, %Y') }}</dd>
+      {% if r.received_name %}<dt>Received at desk</dt><dd>{{ r.received_name }} · {{ r.received_at.strftime('%b %d, %Y') if r.received_at }}</dd>{% endif %}
+      {% if r.status == 'released' %}<dt>Released to</dt><dd><b>{{ r.released_to }}</b> · {{ r.id_checked }} · by {{ r.releaser }}<br><span class="muted">{{ r.verification_notes }}</span></dd>{% endif %}
+      {% if r.admin_decision %}<dt>Office decision</dt><dd>{{ r.admin_decision }}</dd>{% endif %}
+      {% if r.close_note %}<dt>Closing note</dt><dd>{{ r.close_note }}</dd>{% endif %}
+    </dl>
+    {% if r.photo %}<div class="mt">{{ gallery([{'file': r.photo}]) }}</div>{% endif %}
+    <h3 class="mt">Claims</h3>
+    {% if claims %}<ul class="feed">{% for c in claims %}
+      <li><span><b>{{ c.full_name }}</b> · claim #{{ c.id }} · {{ c.created_at.strftime('%b %d, %H:%M') }}<br><span class="muted">{{ c.address or '' }}</span><br>&ldquo;{{ c.details }}&rdquo;{% if c.decision_note %}<br><span class="muted">{{ c.decision_note }}{% if c.decider %} · {{ c.decider }}{% endif %}</span>{% endif %}</span><span>{{ status('claim', c.status) }}</span></li>
+    {% endfor %}</ul>{% else %}<p class="empty muted">No claims.</p>{% endif %}
+  </section>
+  <section class="panel">
+    {% if r.status == 'claimed' %}
+    <h2>Decision for security</h2><br>
+    <p class="muted">Security does the in-person ID check and the hand-over. Your decision tells them who to release to, or to hold the item.</p>
+    <form method="post" action="{{ url_for('sub_lostfound_decide', item_id=r.id) }}" class="stack">{{ csrf() }}
+      <label>Release to<select name="claim_id"><option value="">Nobody yet: hold the item</option>{% for c in pend %}<option value="{{ c.id }}">{{ c.full_name }} (claim #{{ c.id }})</option>{% endfor %}</select></label>
+      <label>Reason / instructions<textarea name="decision" rows="3" required minlength="5" maxlength="400" placeholder="e.g. Only this claimant described the engraving correctly."></textarea></label>
+      <div><button class="btn btn-primary">Send decision to security</button></div>
+    </form>
+    {% endif %}
+    {% if r.status != 'released' %}
+    <form method="post" action="{{ url_for('sub_lostfound_toggle', item_id=r.id) }}" class="stack mt">{{ csrf() }}
+      {% if r.status == 'removed' %}<input type="hidden" name="action" value="restore"><div><button class="btn btn-small">Restore post</button></div>
+      {% else %}<input type="hidden" name="action" value="remove"><label>Remove post (reason, optional)<input type="text" name="note" maxlength="200"></label><div><button class="btn btn-small btn-ghost" data-confirm="Remove this post?">Remove post</button></div>{% endif %}
+    </form>
+    {% endif %}
+    <h2 class="mt">Timeline</h2><br>
+    {{ timeline(history) }}
+  </section>
+</div>
+{% endblock %}

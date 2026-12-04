@@ -1,0 +1,61 @@
+{% extends 'layout.html' %}
+{% from '_macros.html' import csrf, tag, filters, empty, result_bar, status, match_badge with context %}
+{% block title %}Resident verification{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div><p class="eyebrow">Step 1 of 2</p><h1>Resident verification</h1></div>
+  <div class="quick-actions"><a class="btn" href="{{ url_for('sub_masterlist') }}">Residents' masterlist</a></div>
+</header>
+<p class="muted">You confirm each sign-up really lives in the subdivision. The system checks it against the residents' masterlist for you.
+  Verified residents then go to the System Administrator, who activates the account (step 2).</p>
+<div class="tabs">
+  {% for key, label in (('pending','To verify'),('verified','Sent for activation'),('rejected','Sent back'),('active','Active residents'),('inactive','Deactivated')) %}
+  <a class="{{ 'active' if view == key }}" href="{{ url_for('sub_residents', view=key) }}">{{ label }}{% if counts.get(key) %} <span class="count">{{ counts[key] }}</span>{% endif %}</a>
+  {% endfor %}
+</div>
+{{ filters(q, 'Search name, email or address') }}
+{% if rows %}
+{{ result_bar(rows, 'account', 'accounts') }}
+<div class="cards">
+  {% for u in rows %}
+  <article class="card">
+    <h3>{{ u.full_name }}</h3>
+    <p><b>{{ u.address or 'No address given' }}</b>{% if u.residency %} · {{ residency_types.get(u.residency, u.residency) }}{% endif %}</p>
+    {% if u.match %}
+    <div class="match-box">
+      {{ match_badge(u.match) }}
+      {% if u.match.entries %}<ul>{% for e in u.match.entries[:4] %}<li>{{ e.full_name }} <span class="muted">· {% if e.phase %}Phase {{ e.phase }}, {% endif %}Block {{ e.block }}, Lot {{ e.lot }}{% if e.note %} · {{ e.note }}{% endif %}</span></li>{% endfor %}</ul>
+      {% elif u.match.level == 'none' %}<p class="muted">Check the Block and Lot with the applicant, or add the household to the masterlist if it's missing.</p>
+      {% elif u.match.level == 'empty' %}<p class="muted"><a href="{{ url_for('sub_masterlist') }}">Upload the residents' list</a> so sign-ups are checked automatically.</p>{% endif %}
+    </div>
+    {% endif %}
+    <p class="muted">{{ u.email }}{% if u.phone %} · {{ u.phone }}{% endif %}<br>
+      {% if u.status == 'pending' %}Sent {{ u.submitted_at.strftime('%b %d, %Y %H:%M') if u.submitted_at else u.created_at.strftime('%b %d, %Y') }}{% if u.review_note %} (resent after: &ldquo;{{ u.review_note }}&rdquo;){% endif %}
+      {% elif u.status == 'verified' %}Verified {{ u.verified_at.strftime('%b %d, %Y') if u.verified_at }}{% if u.verify_note %}: {{ u.verify_note }}{% endif %}. Waiting for the System Administrator.
+      {% elif u.reviewed_at %}Reviewed {{ u.reviewed_at.strftime('%b %d, %Y') }}{% if u.reviewer %} by {{ u.reviewer }}{% endif %}{% endif %}</p>
+    {% if u.status == 'rejected' and u.review_note %}<p class="muted">Reason given: {{ u.review_note }}</p>{% endif %}
+    {% if u.same_lot %}
+    <div class="banner"><b>Also registered at this lot:</b>
+      {% for o in u.same_lot %}{{ o.full_name }} ({{ status_of('account', o.status)[0]|lower }}{% if o.residency %}, {{ residency_types.get(o.residency, o.residency) }}{% endif %}){{ ', ' if not loop.last }}{% endfor %}</div>
+    {% endif %}
+    {% if u.status == 'pending' %}
+    <div class="card-actions">
+      <form method="post" action="{{ url_for('sub_resident_review', user_id=u.id) }}" class="inline-form">{{ csrf() }}<input type="hidden" name="action" value="verify">
+        <input type="text" name="note" maxlength="300" placeholder="Note for the System Admin (optional)" aria-label="Note for the System Administrator">
+        <button class="btn btn-primary" {% if u.match and u.match.level in ('none', 'lot') %}data-confirm="{{ u.full_name }} doesn't match the masterlist. Verify anyway?"{% endif %}>Verify residency</button></form>
+      <details class="inline"><summary>Send back with a reason</summary>
+        <form method="post" action="{{ url_for('sub_resident_review', user_id=u.id) }}" class="stack">{{ csrf() }}
+          <input type="hidden" name="action" value="reject">
+          <label>What should they fix?<textarea name="note" rows="2" required minlength="5" maxlength="500" placeholder="e.g. Block 4 Lot 12 isn't on our list. Please check your lot number."></textarea></label>
+          <div><button class="btn btn-small btn-danger">Send back</button></div>
+        </form>
+      </details>
+    </div>
+    {% endif %}
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<section class="panel">{% if q %}{{ empty('No one matches “' ~ q ~ '”', '', url_for('sub_residents', view=view), 'Clear search') }}{% elif view == 'pending' %}{{ empty('No sign-ups to verify', 'New resident sign-ups appear here and in your notifications.', url_for('sub_masterlist'), 'Check the masterlist') }}{% elif view == 'verified' %}{{ empty('Nothing waiting for activation', 'Residents you verify wait here until the System Administrator activates them.') }}{% elif view == 'rejected' %}{{ empty('No sign-ups are waiting on corrections') }}{% elif view == 'active' %}{{ empty('No active residents yet') }}{% else %}{{ empty('No deactivated residents') }}{% endif %}</section>
+{% endif %}
+{% endblock %}

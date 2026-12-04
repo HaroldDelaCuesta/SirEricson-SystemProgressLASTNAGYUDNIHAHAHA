@@ -1,0 +1,56 @@
+{% extends 'layout.html' %}
+{% from '_macros.html' import csrf, tag, filters, pdf_button, gallery, timeline, stars, due, severity, map_assets, map_view, priority, status with context %}
+{% block title %}Task #{{ t.id }}{% endblock %}
+{% block head %}{% if t.latitude is not none %}{{ map_assets() }}{% endif %}{% endblock %}
+{% block content %}
+<header class="page-head"><h1>Task #{{ t.id }}</h1><a class="btn" href="{{ url_for('maintenance_tasks') }}">All my tasks</a></header>
+{% if t.status == 'cancelled' %}<div class="banner bad"><b>This task was cancelled.</b> {{ t.cancel_message or '' }}</div>{% endif %}
+{% if t.resident_response == 'reopened' and t.status not in ('completed', 'cancelled') %}<div class="banner bad"><b>The resident says it isn't fixed:</b> {{ t.reopen_note }}<br><span class="muted">Add new photos of the repair when you complete it again.</span></div>{% endif %}
+<div class="two-col">
+  <section class="panel">
+    <h2>The problem</h2><br>
+    <dl class="kv">
+      <dt>Category</dt><dd>{{ t.category }}</dd>
+      <dt>Location</dt><dd>{{ t.location or '—' }}</dd>
+      <dt>Reported by</dt><dd><b>{{ t.reporter }}</b>{% if t.followers %} <span class="muted">· {{ t.followers }} neighbor(s) reported the same problem</span>{% endif %}</dd>
+      <dt>Priority</dt><dd>{{ priority(t.priority) }} · resident reported {{ severity(t.severity) }}</dd>
+      <dt>Due</dt><dd>{{ due(t.due_date, t.overdue) }}</dd>
+      <dt>Status</dt><dd>{{ status('task', t.status) }}</dd>
+      <dt>Description</dt><dd>{{ t.description }}</dd>
+    </dl>
+    <div class="mt">{{ map_view(t, map, True) }}</div>
+    {% if report_photos %}<h3 class="mt">Photos from the report</h3>{{ gallery(report_photos) }}{% endif %}
+    {% if done_photos %}<h3 class="mt">Your completion photos</h3>{{ gallery(done_photos) }}{% endif %}
+    <h2 class="mt">History</h2><br>{{ timeline(history, False) }}
+  </section>
+  <section class="panel">
+    <h2>Update this task</h2><br>
+    {% if t.status in ('completed', 'cancelled') %}
+      <p>This task is <b>{{ t.status }}</b>. {% if t.work_notes %}<br><span class="muted">Your notes: {{ t.work_notes }}</span>{% endif %}</p>
+    {% else %}
+    <form method="post" action="{{ url_for('maintenance_task_update', task_id=t.id) }}" enctype="multipart/form-data" class="stack">
+      {{ csrf() }}
+      <label>Status
+        <select name="status">
+          {% if order[t.status] <= 0 %}<option value="pending" {{ 'selected' if t.status == 'pending' }}>Pending</option>{% endif %}
+          <option value="in_progress" {{ 'selected' if t.status == 'in_progress' }}>In progress</option>
+          <option value="completed">Completed (needs a photo)</option>
+        </select>
+      </label>
+      <label>Notes about your work<textarea name="notes" rows="4" maxlength="2000" placeholder="What you checked or fixed. Required when marking Completed.">{{ t.work_notes or '' }}</textarea></label>
+      <label>Photos of the repair (up to 4)<input type="file" name="photos" accept="image/jpeg,image/png,image/webp,image/gif" multiple></label>
+      <p class="muted hint">Marking a task Completed needs a completion note and at least one photo of the finished work. The resident then confirms it or reopens it.</p>
+      <div><button class="btn btn-primary" type="submit">Save update</button></div>
+    </form>
+    <details class="inline mt"><summary>Can't do this job? Return it to the office</summary>
+      <form method="post" action="{{ url_for('maintenance_task_return', task_id=t.id) }}" class="stack">
+        {{ csrf() }}
+        <label>Why are you returning it?<input type="text" name="reason" required minlength="5" maxlength="300" placeholder="e.g. Needs a licensed electrician"></label>
+        <p class="muted hint">The task goes back to the Subdivision Administrator so it can be assigned to someone else.</p>
+        <div><button class="btn btn-small btn-danger" data-confirm="Return this task to the office?">Return task</button></div>
+      </form>
+    </details>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

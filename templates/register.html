@@ -1,0 +1,49 @@
+{% extends 'auth.html' %}
+{% from '_macros.html' import pw, pw_rules with context %}
+{% block title %}Create an account{% endblock %}
+{% block wide %}auth-card-wide{% endblock %}
+{% block content %}
+  <p class="eyebrow">Resident sign-up</p>
+  <h1>Create your account</h1>
+  {% if closed %}
+    <p class="muted">Sign-up is closed right now. Please contact the subdivision office.</p>
+    <p class="auth-alt"><a href="{{ url_for('login') }}">Back to sign in</a></p>
+  {% else %}
+  <p class="muted">Report problems, read announcements and use lost &amp; found. The subdivision office verifies every sign-up before full access.</p>
+  <form method="post" class="stack" autocomplete="on">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="row2">
+      <label>Full name<input type="text" name="full_name" value="{{ form.get('full_name', '') }}" maxlength="120" autocomplete="name" placeholder="Juan Dela Cruz" required autofocus></label>
+      <label>Username<input type="text" name="username" value="{{ form.get('username', '') }}" maxlength="40" autocomplete="username" placeholder="juandelacruz" required pattern="[A-Za-z0-9._-]{3,40}"></label>
+    </div>
+    <div class="row2">
+      <label>Email<input type="email" name="email" value="{{ form.get('email', '') }}" maxlength="120" autocomplete="email" placeholder="juan@example.com" required></label>
+      <label><span>Phone <span class="optional">(optional)</span></span><input type="tel" name="phone" value="{{ form.get('phone', '') }}" maxlength="30" autocomplete="tel" placeholder="09XX XXX XXXX"></label>
+    </div>
+    <fieldset class="fieldset">
+      <legend>Your home in the subdivision</legend>
+      <p class="muted hint">Used only to verify that you live here. Other residents never see your Block and Lot.</p>
+      <div class="row3">
+        <label><span>Phase <span class="optional">(if any)</span></span><input type="text" name="phase" value="{{ form.get('phase', '') }}" maxlength="20" placeholder="2"></label>
+        <label>Block<input type="text" name="block" value="{{ form.get('block', '') }}" maxlength="20" placeholder="4" required></label>
+        <label>Lot<input type="text" name="lot" value="{{ form.get('lot', '') }}" maxlength="20" placeholder="12" required></label>
+      </div>
+      <div class="row2">
+        <label><span>Street <span class="optional">(optional)</span></span><input type="text" name="street" value="{{ form.get('street', '') }}" maxlength="80" autocomplete="address-line1" placeholder="Maple St."></label>
+        <label>I am a<select name="residency" required><option value="">Choose one</option>{% for key, label in residency_types.items() %}<option value="{{ key }}" {{ 'selected' if form.get('residency') == key }}>{{ label }}</option>{% endfor %}</select></label>
+      </div>
+    </fieldset>
+    <div class="row2">
+      {{ pw('password', 'Password', 'new-password', 10) }}
+      {{ pw('confirm', 'Confirm password', 'new-password', 10) }}
+    </div>
+    {{ pw_rules() }}
+    <p class="muted hint">Avoid common passwords and don't reuse your username or email.</p>
+    <label class="checkline"><input type="checkbox" name="agree" value="1" required {{ 'checked' if request.form.get('agree') }}>
+      <span>The details above are true and I live in this subdivision. I understand the office will verify them.</span></label>
+    <button class="btn btn-primary btn-block" type="submit">Create account</button>
+  </form>
+  <p class="auth-alt">Already have an account? <a href="{{ url_for('login') }}">Sign in</a></p>
+  <p class="muted hint">After you sign up you can sign in to check your status. Full access starts once the office approves your account.</p>
+  {% endif %}
+{% endblock %}

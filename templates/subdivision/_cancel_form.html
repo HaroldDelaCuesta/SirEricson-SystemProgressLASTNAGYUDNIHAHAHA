@@ -1,0 +1,10 @@
+<details class="inline mt"><summary>Cancel / mark as duplicate</summary>
+  <form method="post" action="{{ url_for('sub_cancel', report_id=r.id) }}" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Reason<select name="reason"><option value="duplicate">Duplicate of another report</option><option value="invalid">Not valid or not a subdivision concern</option><option value="other">Other</option></select></label>
+    <label>Original report # (for duplicates)<input type="number" name="duplicate_of" min="1" placeholder="e.g. 12"></label>
+    <label>Message to the resident<textarea name="message" rows="2" required minlength="5" maxlength="500"></textarea></label>
+    <p class="muted hint">The resident gets this message. For a duplicate, they're also set to follow the original report.</p>
+    <div><button class="btn btn-small btn-danger" data-confirm="Cancel report #{{ r.id }} and notify the resident?">Cancel report</button></div>
+  </form>
+</details>

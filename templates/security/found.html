@@ -1,0 +1,65 @@
+{% extends 'layout.html' %}
+{% from '_macros.html' import csrf, tag, filters, gallery, lf_status, empty, result_bar with context %}
+{% block title %}Lost &amp; found{% endblock %}
+{% block content %}
+<header class="page-head"><h1>Lost &amp; found</h1><button class="btn btn-primary" data-open="found-dialog">Record found item</button></header>
+<div class="tabs">
+  <a class="{{ 'active' if not view }}" href="{{ url_for('security_found') }}">All</a>
+  <a class="{{ 'active' if view == 'mine' }}" href="{{ url_for('security_found', view='mine') }}">Assigned to me</a>
+  <a class="{{ 'active' if view == 'claims' }}" href="{{ url_for('security_found', view='claims') }}">Claims to verify</a>
+  <a class="{{ 'active' if view == 'turnover' }}" href="{{ url_for('security_found', view='turnover') }}">Waiting to be handed in</a>
+</div>
+{{ filters(q, 'Search item, place, finder or #', [('kind','Found and lost',[('found','Found items'),('lost','Lost reports')],kind),('status','Any status',[('turnover','Waiting to be handed in'),('open','Open'),('claimed','Claim pending'),('released','Released'),('closed','Closed')],status)]) }}
+<section class="panel">
+  {{ result_bar(rows, 'item', 'items') }}
+  {% if rows %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Item</th><th>Type</th><th>Details</th><th>Status</th><th></th></tr></thead>
+    <tbody>{% for r in rows %}
+      {% set pend = claims_by.get(r.id, [])|selectattr('status', 'equalto', 'pending')|list %}
+      <tr>
+        <td><a href="{{ url_for('security_item', item_id=r.id) }}"><b>#{{ r.id }} {{ r.item_name }}</b></a><br><span class="muted">{{ r.description }}</span>{% if r.photo %}{{ gallery([{'file': r.photo}]) }}{% endif %}</td>
+        <td>{{ r.kind }}</td>
+        <td class="muted">{{ r.location or 'Place not recorded' }}<br>
+          {% if r.kind == 'found' %}
+            {% if r.logged_role == 'resident' %}Found by resident {{ r.logged_by }}{% elif r.finder_name %}Handed in by {{ r.finder_name }}{% endif %}
+            {% if r.received_name %}<br>At the guardhouse since {{ r.received_at.strftime('%b %d') if r.received_at }} ({{ r.received_name }}){% endif %}
+          {% else %}Reported by {{ r.logged_by }}{% endif %}<br>{{ r.created_at.strftime('%b %d, %Y') }}
+          {% if r.assignee %}<br>Assigned to <b>{{ 'you' if r.assigned_to == g.user.id else r.assignee }}</b>{% endif %}
+          {% if r.status == 'released' %}<br>Released to <b>{{ r.released_to }}</b> on {{ r.released_at.strftime('%b %d, %Y') if r.released_at }} · ID: {{ r.id_checked }}{% endif %}
+          {% if r.close_note %}<br>{{ r.close_note }}{% endif %}
+        </td>
+        <td>{{ lf_status(r) }}
+          {% if pend|length > 1 %}<br><span class="muted">{{ pend|length }} claims</span>{% endif %}
+          {% if r.referred %}<br>{{ tag('info', 'referred') }}{% elif r.admin_decision and r.status == 'claimed' %}<br>{{ tag('info', 'office decided') }}{% endif %}</td>
+        <td class="actions">
+          {% if r.status == 'turnover' %}
+          <form method="post" action="{{ url_for('security_receive', item_id=r.id) }}">{{ csrf() }}<input type="hidden" name="action" value="receive"><button class="btn btn-small btn-primary">Received it</button></form>
+          {% elif r.kind == 'lost' and r.status == 'open' %}
+          <form method="post" action="{{ url_for('security_close_lost', item_id=r.id) }}">{{ csrf() }}<button class="btn btn-small" data-confirm="Close this lost report?">Close report</button></form>
+          {% endif %}
+          <a class="btn btn-small btn-ghost" href="{{ url_for('security_item', item_id=r.id) }}">Open</a>
+        </td>
+      </tr>
+      {% if pend %}<tr class="sub-row"><td colspan="5">{% include 'security/_claims.html' %}</td></tr>{% endif %}
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}{% if view == 'turnover' %}{{ empty('No one is on the way with a found item', 'Items residents log as found wait here until you confirm you have them.') }}{% elif view == 'claims' %}{{ empty('No claims to verify right now', 'When a resident claims an item, it shows here for the in-person ID check.') }}{% elif request.args %}{{ empty('Nothing matches these filters', '', request.path, 'Clear filters') }}{% else %}{{ empty('Nothing recorded yet', 'Record an item when someone hands it in at the guardhouse.') }}{% endif %}{% endif %}
+</section>
+<dialog id="found-dialog">
+  <form method="post" action="{{ url_for('security_found_new') }}" enctype="multipart/form-data" class="stack">
+    {{ csrf() }}<h2>Record found item</h2>
+    <label>What is it?<input type="text" name="item_name" maxlength="120" required></label>
+    <label>Description residents will see<textarea name="description" rows="3" required minlength="5" placeholder="Color, type, condition&hellip;"></textarea></label>
+    <label>Staff-only detail (optional)<input type="text" name="hidden_detail" maxlength="300" placeholder="e.g. keychain has a blue tag, wallet holds a library card"></label>
+    <p class="muted hint">Residents never see this. Use it to test claims.</p>
+    <div class="row2">
+      <label>Where it was found<input type="text" name="location" maxlength="160"></label>
+      <label>Who handed it in<input type="text" name="finder_name" maxlength="120"></label>
+    </div>
+    <label>Photo (optional)<input type="file" name="photo" accept="image/jpeg,image/png,image/webp,image/gif" capture="environment"></label>
+    <p class="muted hint">Don't photograph IDs or cards. You are recorded as the guard who received this item.</p>
+    <div class="dialog-actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn btn-primary">Save</button></div>
+  </form>
+</dialog>
+{% endblock %}

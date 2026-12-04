@@ -1,0 +1,38 @@
+{% extends 'layout.html' %}
+{% from '_macros.html' import csrf, tag, filters, post_status, empty, result_bar with context %}
+{% block title %}Announcements{% endblock %}
+{% block content %}
+<header class="page-head"><h1>Alerts, notices &amp; activities</h1>
+  <div class="actions"><a class="btn" href="{{ url_for('community_board') }}">See the board as residents do</a><button class="btn btn-primary" data-open="new-ann">New post</button></div></header>
+{{ filters(q, 'Search title or text', [('kind','Any type',kinds.items()|list,kind),('state','Any state',[('live','Live now'),('draft','Drafts'),('expired','Expired'),('pinned','Pinned')],state)]) }}
+<section class="panel">
+  {{ result_bar(rows, 'post', 'posts') }}
+  {% if rows %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Post</th><th>Type</th><th>When</th><th>Status</th><th>Response</th><th></th></tr></thead>
+    <tbody>{% for a in rows %}
+      <tr>
+        <td>{% if a.pinned %}<span class="pin-mark">Pinned</span><br>{% endif %}<a href="{{ url_for('sub_announcement_detail', ann_id=a.id) }}"><b>{{ a.title }}</b></a><br><span class="muted">{{ a.body[:120] }}{{ '…' if a.body|length > 120 }}</span></td>
+        <td><span class="kind kind-{{ a.kind }}">{{ kinds[a.kind] }}</span></td>
+        <td class="muted">{% if a.kind == 'activity' and a.event_date %}{{ a.event_date.strftime('%b %d, %Y') }}{% if a.event_time %} {{ a.event_time|hhmm(True) }}{% endif %}{% if a.venue %}<br>{{ a.venue }}{% endif %}{% else %}posted {{ a.created_at.strftime('%b %d') }}{% endif %}{% if a.expires_on %}<br>until {{ a.expires_on.strftime('%b %d') }}{% endif %}</td>
+        <td>{{ post_status(a) }}</td>
+        <td class="muted">{% if a.requires_ack or a.kind == 'alert' %}{{ a.n_ack }} of {{ residents }} acknowledged<br>{% endif %}{% if a.rsvp_enabled %}{{ a.n_going }} going · {{ a.n_interested }} interested{% endif %}</td>
+        <td class="actions">
+          <a class="btn btn-small" href="{{ url_for('sub_announcement_edit', ann_id=a.id) }}">Edit</a>
+          <form method="post" action="{{ url_for('sub_announcement_pin', ann_id=a.id) }}">{{ csrf() }}<button class="btn btn-small">{{ 'Unpin' if a.pinned else 'Pin' }}</button></form>
+          <form method="post" action="{{ url_for('sub_announcement_toggle', ann_id=a.id) }}">{{ csrf() }}<button class="btn btn-small" {% if not a.published %}data-confirm="Publish and notify {{ 'every account' if a.kind == 'alert' else 'residents' }}?"{% endif %}>{{ 'Unpublish' if a.published else 'Publish' }}</button></form>
+          <form method="post" action="{{ url_for('sub_announcement_delete', ann_id=a.id) }}">{{ csrf() }}<button class="btn btn-small btn-ghost" data-confirm="Remove this post for good? Acknowledgments and RSVPs are deleted too.">Remove</button></form>
+        </td>
+      </tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}{% if request.args %}{{ empty('No posts match these filters', '', request.path, 'Clear filters') }}{% else %}{{ empty('No posts yet', 'Write an urgent alert, a notice, or an activity residents can RSVP to.', url_for('sub_announcements', compose='notice'), 'Write the first post') }}{% endif %}{% endif %}
+</section>
+<dialog id="new-ann" class="dialog-wide" {{ 'data-autoopen' if compose }}>
+  <form method="post" action="{{ url_for('sub_announcement_new') }}" class="stack" data-post-form>
+    {{ csrf() }}<h2>New post</h2>
+    {% with a=None %}{% include 'subdivision/_post_form.html' %}{% endwith %}
+    <div class="dialog-actions"><button type="button" class="btn" data-close>Cancel</button><button type="submit" class="btn btn-primary">Save</button></div>
+  </form>
+</dialog>
+{% endblock %}

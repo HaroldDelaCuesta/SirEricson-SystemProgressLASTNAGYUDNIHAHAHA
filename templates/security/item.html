@@ -1,0 +1,65 @@
+{% extends 'layout.html' %}
+{% from '_macros.html' import csrf, tag, gallery, timeline, lf_status, status with context %}
+{% block title %}Item #{{ r.id }}{% endblock %}
+{% block content %}
+<header class="page-head"><h1>#{{ r.id }} {{ r.item_name }}</h1><a class="btn" href="{{ url_for('security_found') }}">All items</a></header>
+{% set pend = claims|selectattr('status', 'equalto', 'pending')|list %}
+<div class="two-col">
+  <section class="panel">
+    <h2>Record</h2><br>
+    <dl class="kv">
+      <dt>Type</dt><dd>{{ 'Found item' if r.kind == 'found' else 'Lost report' }}</dd>
+      <dt>Status</dt><dd>{{ lf_status(r) }}</dd>
+      <dt>Description</dt><dd>{{ r.description }}</dd>
+      <dt>Where</dt><dd>{{ r.location or '—' }}</dd>
+      <dt>Assigned to</dt><dd>{{ r.assignee or 'Nobody yet' }}{% if r.assigned_to != g.user.id and r.status not in ('released','closed','removed') %}
+        <form method="post" action="{{ url_for('security_take', item_id=r.id) }}" class="inline">{{ csrf() }}<button class="btn btn-small">Take it</button></form>{% endif %}</dd>
+      <dt>Logged by</dt><dd>{{ r.logged_by }} ({{ role_labels[r.logged_role] }}) · {{ r.created_at.strftime('%b %d, %Y %H:%M') }}</dd>
+      {% if r.finder_name and r.logged_role != 'resident' %}<dt>Handed in by</dt><dd>{{ r.finder_name }}</dd>{% endif %}
+      {% if r.received_name %}<dt>Received at desk</dt><dd>{{ r.received_name }} · {{ r.received_at.strftime('%b %d, %Y %H:%M') if r.received_at }}</dd>{% endif %}
+      {% if r.status == 'released' %}<dt>Released to</dt><dd><b>{{ r.released_to }}</b> · {{ r.id_checked }} · {{ r.released_at.strftime('%b %d, %Y %H:%M') if r.released_at }} by {{ r.releaser }}<br><span class="muted">{{ r.verification_notes }}</span></dd>{% endif %}
+      {% if r.close_note %}<dt>Closing note</dt><dd>{{ r.close_note }}</dd>{% endif %}
+    </dl>
+    {% if r.photo %}<div class="mt">{{ gallery([{'file': r.photo}]) }}</div>{% endif %}
+    {% if r.kind == 'found' and r.status not in ('released', 'closed', 'removed') %}
+    <form method="post" action="{{ url_for('security_hidden_detail', item_id=r.id) }}" class="stack mt">{{ csrf() }}
+      <label>Staff-only detail<input type="text" name="hidden_detail" value="{{ r.hidden_detail or '' }}" maxlength="300" placeholder="A detail residents don't see, to test claims"></label>
+      <div><button class="btn btn-small">Save detail</button></div>
+    </form>
+    {% endif %}
+  </section>
+  <section class="panel">
+    <h2>Next step</h2><br>
+    {% if r.status == 'turnover' %}
+      <p>A resident logged this item. Confirm when they hand it to you.</p>
+      <form method="post" action="{{ url_for('security_receive', item_id=r.id) }}" class="stack">{{ csrf() }}<input type="hidden" name="action" value="receive">
+        <label>Staff-only detail (optional)<input type="text" name="hidden_detail" maxlength="300" value="{{ r.hidden_detail or '' }}"></label>
+        <div><button class="btn btn-primary">Received at the guardhouse</button></div></form>
+      <details class="inline mt"><summary>It was never handed in</summary>
+        <form method="post" action="{{ url_for('security_receive', item_id=r.id) }}" class="stack">{{ csrf() }}<input type="hidden" name="action" value="not_received">
+          <label>Note for the resident<input type="text" name="note" required minlength="5" maxlength="300"></label>
+          <div><button class="btn btn-small btn-danger">Close it</button></div></form>
+      </details>
+    {% elif r.status == 'claimed' %}
+      {% include 'security/_claims.html' %}
+    {% elif r.kind == 'found' and r.status == 'open' %}
+      <p class="muted">Listed for residents. No claims yet.</p>
+      <details class="inline"><summary>Close as unclaimed (donated, disposed of, turned over)</summary>
+        <form method="post" action="{{ url_for('security_close_found', item_id=r.id) }}" class="stack">{{ csrf() }}
+          <label>What happened to it?<input type="text" name="note" required minlength="5" maxlength="300"></label>
+          <div><button class="btn btn-small btn-danger" data-confirm="Close this item? Residents won't see it any more.">Close item</button></div></form>
+      </details>
+    {% elif r.kind == 'lost' and r.status == 'open' %}
+      <form method="post" action="{{ url_for('security_close_lost', item_id=r.id) }}" class="stack">{{ csrf() }}
+        <label>Note for the resident (optional)<input type="text" name="note" maxlength="300"></label>
+        <div><button class="btn btn-small">Close lost report</button></div></form>
+    {% else %}<p class="muted">Nothing left to do. This record is kept for the audit trail.</p>{% endif %}
+
+    <h2 class="mt">Timeline</h2><br>
+    {{ timeline(history) }}
+    {% set done = claims|rejectattr('status', 'equalto', 'pending')|list %}
+    {% if done %}<h3 class="mt">Closed claims</h3>
+    <ul class="feed">{% for c in done %}<li><span><b>{{ c.full_name }}</b> · claim #{{ c.id }}<br><span class="muted">{{ c.decision_note or '' }}</span></span><span>{{ status('claim', c.status) }}</span></li>{% endfor %}</ul>{% endif %}
+  </section>
+</div>
+{% endblock %}
