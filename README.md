@@ -30,6 +30,8 @@ See `CHANGES_v6.md` for exactly what v6 and v7 add.
 
 **Testing with lots of data:** `py seed_demo.py --maintenance USERNAME --count 40` (remove with `--clean`). Use a test copy of the database.
 
+**Demo for every role:** `py seed_demo.py --all` creates a demo account for each role (password `DemoLogin2026`) and sample data for every module. Remove it all with `py seed_demo.py --clean`.
+
 ## Scope (from the study)
 Report a Problem (with map pin), Lost & Found, and Community Activities & Announcements, for one subdivision in Minglanilla.
 **Not included:** billing/payments, property sales or titles, medical/emergency dispatch, law enforcement, and real-time

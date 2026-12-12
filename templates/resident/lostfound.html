@@ -36,6 +36,23 @@
 </section>
 
 <section class="panel">
+  <div class="panel-head"><h2>Lost by neighbors</h2></div>
+  <p class="muted">Items other residents are looking for. If you found one, use <b>I found something</b> and bring it to the guardhouse; it is listed above once security confirms they received it.</p>
+  {% if others_lost %}
+  <div class="cards">
+    {% for i in others_lost %}
+    <article class="card">
+      {% if i.photo %}{{ gallery([{'file': i.photo}]) }}{% endif %}
+      <h3>{{ i.item_name }}</h3>
+      <p>{{ i.description }}</p>
+      <p class="muted">{{ i.location or 'Location not recorded' }} · lost {{ i.created_at.strftime('%b %d, %Y') }} · reported by {{ i.owner }}</p>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}{{ empty('No lost items from other residents', 'When a neighbor reports something lost, it appears here.') }}{% endif %}
+</section>
+
+<section class="panel">
   <div class="panel-head"><h2>My claims</h2></div>
   {% if my_claims %}
   <div class="table-wrap"><table>

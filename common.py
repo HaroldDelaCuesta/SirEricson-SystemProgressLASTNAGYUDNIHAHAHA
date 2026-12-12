@@ -641,6 +641,15 @@ def notify_all_active(message, link=None, roles=None):
     execute(sql, args)
 
 
+def announce_lost_found(message, exclude_id=None):
+    """Tell every active resident and the subdivision office about a Lost & Found post, like an announcement.
+    Security is told separately (they handle the item); the person who posted it is skipped."""
+    execute("INSERT INTO notifications (user_id, message, link) SELECT id, %s, "
+            "CASE role WHEN 'resident' THEN '/resident/lost-found' ELSE '/subdivision/lost-found' END "
+            "FROM users WHERE status='active' AND role IN ('resident','subadmin') AND id<>%s",
+            (message[:255], exclude_id or 0))
+
+
 def mask_name(full_name):
     """'Juan Dela Cruz' -> 'Juan D.' for lists other residents can see."""
     parts = (full_name or "").split()

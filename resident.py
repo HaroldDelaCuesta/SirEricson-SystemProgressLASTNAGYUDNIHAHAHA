@@ -3,7 +3,7 @@ import re
 
 from flask import abort, flash, g, jsonify, redirect, render_template, request, url_for
 
-from common import (CATEGORIES, LIST_LIMIT, LIVE_ANN, REPORT_STATUSES, auto_assign_report, auto_assign_security, SEVERITIES, SEVERITY_TO_PRIORITY, STAGES, arg, audit,
+from common import (announce_lost_found, mask_name, CATEGORIES, LIST_LIMIT, LIVE_ANN, REPORT_STATUSES, auto_assign_report, auto_assign_security, SEVERITIES, SEVERITY_TO_PRIORITY, STAGES, arg, audit,
                     date_arg, execute, execute_count, history_for, lf_log, like, log_event, login_required, map_config, nearby_reports,
                     notify, notify_followers, notify_role, parse_pin, photos_for, query, refresh_item_status,
                     report_stage, safe_back, save_image, save_images)
@@ -278,8 +278,19 @@ def register(app):
         my_claims = query("SELECT c.id, c.status, c.decision_note, c.created_at, l.item_name, l.description "
                           "FROM lost_found_claims c JOIN lost_found l ON l.id=c.item_id "
                           "WHERE c.claimant_id=%s ORDER BY c.created_at DESC", (me,))
+        # Lost reports from other residents are visible to everyone (name masked), so neighbours can help look.
+        lsql = ("SELECT l.id, l.item_name, l.description, l.location, l.photo, l.created_at, u.full_name AS owner "
+                "FROM lost_found l JOIN users u ON u.id=l.reported_by "
+                "WHERE l.kind='lost' AND l.status='open' AND l.reported_by<>%s")
+        largs = [me]
+        if search:
+            lsql += " AND (l.item_name LIKE %s OR l.description LIKE %s OR l.location LIKE %s)"; largs += [like(search)] * 3
+        lsql += f" ORDER BY l.created_at DESC LIMIT {LIST_LIMIT}"
+        others_lost = query(lsql, largs)
+        for o in others_lost:
+            o["owner"] = mask_name(o["owner"])
         return render_template("resident/lostfound.html", found=query(sql, args), my_lost=my_lost,
-                               my_found=my_found, my_claims=my_claims, q=search)
+                               my_found=my_found, my_claims=my_claims, others_lost=others_lost, q=search)
 
     @app.route("/resident/lost-found/found", methods=["POST"])
     @login_required("resident")
@@ -329,6 +340,7 @@ def register(app):
             lf_log(lid, "Lost report filed by the resident")
             if not auto_assign_security("lost_found", lid, f"lost item reported: {f['item_name']}", f"/security/items/{lid}"):
                 notify_role("security", f"Lost item reported: {f['item_name']}", "/security/found?kind=lost")
+            announce_lost_found(f"Lost item: {f['item_name']}. Seen it? Check Lost & found.", g.user["id"])
             audit("lostfound.report_lost", f"#{lid} {f['item_name']}")
             flash("Lost item reported. Security will watch for it.", "success")
         return redirect(url_for("resident_lostfound"))

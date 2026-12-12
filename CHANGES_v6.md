@@ -116,3 +116,15 @@ No database changes. New settings are created the first time they're saved: `map
 - **Online map:** still available under Settings > Map > Online map. If it can't load (no internet), the site plan appears automatically.
 - In site-plan mode the "Use my current location" button and the "Open in Google Maps" link are hidden, because GPS positions don't line up with a drawn plan.
 - `seed_demo.py` now places demo pins inside the plan area.
+
+## v9.1 — Lost & Found: neighbors can see lost reports
+- Residents now see a "Lost by neighbors" section on Lost & found (open lost reports from other residents, name shortened e.g. "Juan D.").
+- Found items by residents were already public only after security confirms receipt at the guardhouse (Turnover → Open). No database change.
+
+## v9.2 — Lost & Found posts are announced to everyone
+- A new lost report, and a found item once it is listed at the guardhouse (security receives it or logs it), now sends a notification to every active resident and the subdivision admin, like an announcement. The poster is skipped. No database change.
+
+## v9.3 — Full demo data: `py seed_demo.py --all`
+- Creates one account for every role (sysadmin, subadmin, 2 security, 2 maintenance, 5 residents) and 3 sign-up applicants (waiting, verified, rejected). Password for all: `DemoLogin2026`.
+- Fills every module: problem reports in every status with map pins, Lost & Found at every stage (turnover, open, claimed with 2 competing claims, referred, released, closed), an alert/notice/activity with acknowledgements and RSVPs, theft reports, the visitor log, masterlist entries and notifications.
+- Safe to run twice. `py seed_demo.py --clean` removes all demo accounts and everything they own. No schema change; needs v6 and v7 applied.

@@ -12,7 +12,7 @@ import re
 from flask import abort, flash, g, redirect, render_template, request, url_for
 
 from common import (ID_TYPES, LIST_LIMIT, arg, audit, execute, lf_history, lf_log, like, login_required,
-                    notify, notify_role, query, refresh_item_status, safe_back, save_image)
+                    announce_lost_found, notify, notify_role, query, refresh_item_status, safe_back, save_image)
 
 STATUS_FILTER = ("turnover", "open", "claimed", "released", "closed", "removed")
 
@@ -152,6 +152,7 @@ def register(app):
                        f["location"][:160], f["finder_name"][:120] or None, photo, f["hidden_detail"][:300] or None))
         lf_log(lid, "Recorded at the guardhouse" + (f" (handed in by {f['finder_name'][:80]})" if f["finder_name"] else ""))
         notify_lost_matches(f["item_name"], lid)
+        announce_lost_found(f"Found at the guardhouse: {f['item_name']}. Is it yours? Check Lost & found.", g.user["id"])
         audit("lostfound.record_found", f"#{lid} {f['item_name']}")
         flash("Found item recorded and listed for residents.", "success")
         return redirect(url_for("security_item", item_id=lid))
@@ -184,6 +185,7 @@ def register(app):
         notify(item["reported_by"], f"Thank you! Security received '{item['item_name']}' and will return it to its owner.",
                "/resident/lost-found")
         notify_lost_matches(item["item_name"], item_id)
+        announce_lost_found(f"Found at the guardhouse: {item['item_name']}. Is it yours? Check Lost & found.", item["reported_by"])
         audit("lostfound.receive", f"#{item_id} {item['item_name']}")
         flash("Item received and now listed for residents to claim.", "success")
         return redirect(safe_back("security_found"))
